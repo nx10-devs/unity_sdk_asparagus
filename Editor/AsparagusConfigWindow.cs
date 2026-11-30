@@ -690,8 +690,8 @@ namespace Asparagus.Sdk.Editor
                 {
                     ApiKey = apiKey,
                     DeviceIdentifier = "unity-editor-config-test-" + SanitizeDeviceId(SystemInfo.deviceUniqueIdentifier),
-                    Platform = Platform.Unspecified,
-                    AppVersion = string.IsNullOrWhiteSpace(Application.version) ? "0.0.0" : Application.version.Trim(),
+                    Platform = Platform.Editor,
+                    AppVersion = !string.IsNullOrEmpty(Application.version) ? Application.version : "0.0.0",
                     BuildNumber = "editor-config-test",
                     Demo = false
                 };

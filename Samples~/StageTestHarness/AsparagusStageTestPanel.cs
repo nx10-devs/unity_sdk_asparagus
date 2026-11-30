@@ -1081,7 +1081,7 @@ namespace Asparagus.Sdk.Samples
                 demo: _demoModeOverride);
             AppendLog(ok
                 ? "SessionStart dispatched via AsparagusConfig."
-                : "StartSession failed (configure API key via Tools -> Asparagus SDK -> Edit Configuration or env var).");
+                : "StartSession failed (configure API key via Tools -> Asparagus SDK -> Configuration or env var).");
         }
 
         private void OnClickEvaluateAdPropensity()

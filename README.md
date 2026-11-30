@@ -5,7 +5,7 @@ High-frequency native motion, event-stream touch, game event, span, state teleme
 - **Zero mandatory external dependencies:** Pure C# (`netstandard2.1`) + built-in Unity modules + self-compiling Android (`.java`) and iOS (`.mm`) native ring-buffer sensor plugins. On-device `.sentis` inference binds dynamically to `com.unity.ai.inference` (`Unity.InferenceEngine`) or `com.unity.sentis` (`Unity.Sentis`) when installed in the host project.
 - **Zero-friction Editor setup & central config:** Auto-creates **`Assets/NX10/Resources/AsparagusConfig.asset`** (or losslessly migrates a legacy `Assets/Resources/AsparagusConfig.asset`) on Editor load. Edit keys, 3-target routing, and developer logging in the branded UI Toolkit window (**Tools -> Asparagus SDK -> Configuration** or **Window -> Asparagus SDK -> Configuration**) with built-in `.gitignore` secret protection and live Staging/Production key testing, then call `AsparagusSDK.StartSession()` with zero arguments.
 - **3-context Staging vs Production routing:** Independently route **Unity Editor**, **Development Builds**, and **Release Builds** between Staging (`https://control-plane.affectstack-stage.com`) and Production (`https://control-plane.affectstack.com`), with environment-isolated `CollectionHistory` and Decision 209 model feature stores.
-- **Ergonomic Event Standard v8, Lifecycle Handles & Fluent State:** All **58** core events (55 game-sent helpers on `AsparagusSDK.SendCoreEvent` + 3 automatic SDK lifecycle events `app_backgrounded`, `app_foregrounded`, `app_quit`), **14** core spans (`CoreSpans`), **28** standard attributes (`StandardAttributes`), open-ended preset structs (`AsparagusView`, `AsparagusAdType`, `AsparagusOffer*`), zero-alloc lifecycle handles (`BeginAd`, `BeginOffer`, `BeginLevel`), and zero-alloc fluent state batching (`AsparagusSDK.SetAttributes(b => ...)` / `AsparagusSDK.State`).
+- **Ergonomic Event Standard v8, Lifecycle Handles & Fluent State:** All **58** core events (55 game-sent helpers on `AsparagusSDK.SendCoreEvent` + 3 automatic SDK lifecycle events `app_backgrounded`, `app_foregrounded`, `app_quit`), **14** core spans (`CoreSpans`), **28** standard attributes (`StandardAttributes`), open-ended preset structs (`AsparagusView`, `AsparagusAdType`, `AsparagusOfferType`, `AsparagusOfferTrigger`, `AsparagusOfferHideReason`, `AsparagusLevelSuccessTrigger`, `AsparagusLevelFailTrigger`), zero-alloc lifecycle handles (`StartAd`, `StartBannerAd`, `ShowRewardedOffer`, `StartLevel`), and zero-alloc fluent state batching (`AsparagusSDK.SetAttributes(b => ...)` / `AsparagusSDK.State`).
 - **On-device ad propensity inference (`AsparagusSDK.GetAdPropensity()` / `ShouldShowAd()`):** Non-blocking advance `.sentis` download, URL-keyed disk caching, persistent Decision 209 five-feature store (including killed-app recovery), and a 3-state fault-contained answer (`NotPermitted`, `NotYetDownloaded`, `Ready`).
 - **Input plug-and-play & total fault containment:** Supports both Unity Input System (`com.unity.inputsystem`, linked optionally by GUID) and Legacy Input Manager (`ENABLE_LEGACY_INPUT_MANAGER`), non-throwing boundaries, off-main-thread Protobuf + GZip + disk persistence (`AsparagusWorker`), quantized delta + `Hold` folding, Four Window Rules (Decision 191), always-on `sensor_us` clock (Decision 196), and strict W8-26 bounds splitting.
 
@@ -53,10 +53,10 @@ using Asparagus.Sdk;
 using Asparagus.Sdk.Contracts;
 
 // Start a session using Assets/NX10/Resources/AsparagusConfig.asset (zero arguments!)
-// Optional callback reports Success / CollectionEnabled / StatusCode / ActiveEnvironment.
+// Optional callback reports Succeeded / IsCollecting / StatusCode / Environment.
 AsparagusSDK.StartSession(result =>
 {
-    if (result.Success && !result.CollectionEnabled)
+    if (result.Succeeded && !result.IsCollecting)
     {
         // Key accepted by Control Plane, but collection is disabled for this session/device.
     }
@@ -69,29 +69,34 @@ AsparagusSDK.SetAttributes(s => s
     .SetPlayerLevel(3));
 
 // Stateful lifecycle handles with smart presets & automatic duration measurement
-AsparagusLevelHandle level = AsparagusSDK.SendCoreEvent.BeginLevel("1", attemptNumber: 1, difficulty: 0.5);
-level.Succeed(score: 1250, trigger: "goal_reached");
+AsparagusLevelHandle level = AsparagusSDK.StartLevel("1", attemptNumber: 1, difficulty: 0.5);
+level.Succeed(score: 1250, trigger: AsparagusLevelSuccessTrigger.ObjectiveMet);
 
 // Evaluate on-device ad propensity (non-blocking, zero network calls)
-if (AsparagusSDK.ShouldShowAd(threshold: 0.5))
+if (AsparagusSDK.ShouldShowAd(cutoff: 0.5))
 {
-    AsparagusAdHandle ad = AsparagusSDK.SendCoreEvent.BeginAd(AsparagusAdType.Interstitial, placement: "level_end");
-    ad.Finish(watched: true);
+    AsparagusAdHandle ad = AsparagusSDK.StartAd(AsparagusAdType.Interstitial, placement: "level_end");
+    ad.Finish(completed: true);
 }
 
-// Track an IAP offer lifecycle with smart presets
-AsparagusOfferHandle offer = AsparagusSDK.SendCoreEvent.BeginOffer(
-    offerId: "starter_pack",
-    offerType: AsparagusOfferType.Bundle,
-    category: AsparagusOfferCategory.StarterPack,
-    currency: AsparagusOfferCurrency.Usd,
-    trigger: AsparagusOfferTrigger.LevelEnd,
-    entryPoint: AsparagusOfferEntryPoint.Popup);
-offer.Purchase(amount: 4.99);
+// Track a rewarded-offer lifecycle with smart presets
+AsparagusOfferHandle offer = AsparagusSDK.ShowRewardedOffer(
+    AsparagusOfferType.ExtraLife,
+    amount: 1,
+    trigger: AsparagusOfferTrigger.RevivePlayer);
+offer.Hide(AsparagusOfferHideReason.Accepted);
+
+// Record an IAP purchase core event
+AsparagusSDK.SendCoreEvent.Purchase(
+    "starter_pack",
+    amount: 4.99,
+    currency: "USD",
+    outcome: Outcomes.Converted,
+    entryPoint: "permanent_shop");
 
 // Typed GDPR / privacy compliance requests
-AsparagusSDK.SendAccessRequest(email: "player@example.com");
-AsparagusSDK.SendForgetRequest();
+AsparagusSDK.PersonalDataRequested(dryRun: false, (ok, statusCode, requestUrl) => { });
+AsparagusSDK.PersonalDataDeletionRequested(dryRun: false, (ok, statusCode) => { });
 
 // Pause or stop telemetry cleanly at any time
 AsparagusSDK.SetTouchPaused(true);
