@@ -178,7 +178,7 @@ namespace Asparagus.Sdk.Contracts
         public const uint DefaultRetryLongestWaitMs = 300000;
         public const bool DefaultPauseTouchOnKeyboard = false;
         public const uint DefaultTokenLifeS = 86400;
-        public const uint DefaultNewSessionAfterS = 1800;
+        public const uint DefaultNewSessionAfterS = 300;
         public const uint MaxNewSessionAfterS = 86400;
         public const uint DefaultMagnetometerHz = 10;
         public const uint DefaultMagnetometerHoldTolerance = 0;

@@ -461,7 +461,7 @@ namespace Asparagus.Sdk.Tests
             Assert.AreEqual(10000u, s.EffectiveRetryFirstWaitMs, "First wait above longest clamps to longest");
             Assert.IsTrue(s.PauseTouchOnKeyboard);
             Assert.AreEqual(SessionSettings.DefaultTokenLifeS, s.TokenLifeS, "Invalid 0 falls back to default 86400");
-            Assert.AreEqual(SessionSettings.DefaultNewSessionAfterS, s.NewSessionAfterS, "Invalid 0 falls back to default 1800");
+            Assert.AreEqual(SessionSettings.DefaultNewSessionAfterS, s.NewSessionAfterS, "Invalid 0 falls back to default 300");
 
             Assert.AreEqual(1, resp.Models.Count);
             Assert.AreEqual("ad_propensity", resp.Models[0].Purpose);
@@ -474,7 +474,7 @@ namespace Asparagus.Sdk.Tests
         [Test]
         public void SessionJsonCodec_ParsesNewSessionAfterBounds_MotionSource_AndErrorEnvelope()
         {
-            // new_session_after_s = 86401 (out of range -> keeps default 1800) & motion_source = UNSPECIFIED (keeps Native)
+            // new_session_after_s = 86401 (out of range -> keeps default 300) & motion_source = UNSPECIFIED (keeps Native)
             const string outOfRangeJson = @"{
                 ""status"": ""success"",
                 ""data"": {
@@ -488,7 +488,7 @@ namespace Asparagus.Sdk.Tests
             }";
             Assert.IsTrue(SessionJsonCodec.TryParseSessionStartResponse(outOfRangeJson, out SessionStartResponse r1, out _, out string e1), e1);
             Assert.AreEqual(MotionSource.Native, r1.Settings.MotionSource);
-            Assert.AreEqual(1800u, r1.Settings.NewSessionAfterS);
+            Assert.AreEqual(300u, r1.Settings.NewSessionAfterS);
             Assert.AreEqual(2000u, r1.Settings.RetryFirstWaitMs);
             Assert.AreEqual(300000u, r1.Settings.RetryLongestWaitMs);
 
@@ -548,7 +548,7 @@ namespace Asparagus.Sdk.Tests
             Assert.AreEqual(300000u, d.RetryLongestWaitMs);
             Assert.IsFalse(d.PauseTouchOnKeyboard);
             Assert.AreEqual(86400u, d.TokenLifeS);
-            Assert.AreEqual(1800u, d.NewSessionAfterS);
+            Assert.AreEqual(300u, d.NewSessionAfterS);
             Assert.AreEqual(10u, d.MagnetometerHz);
             Assert.AreEqual(0u, d.MagnetometerHoldTolerance);
             Assert.AreEqual(2000u, d.EffectiveRetryFirstWaitMs);
@@ -598,6 +598,7 @@ namespace Asparagus.Sdk.Tests
             {
                 ApiKey = "k",
                 DeviceIdentifier = "d",
+                AppVersion = "1.0.0",
                 History = default
             };
             Assert.IsTrue(SessionJsonCodec.TrySerializeSessionStartRequest(reqZero, out string jsonZero, out string errZero), errZero);
@@ -608,6 +609,7 @@ namespace Asparagus.Sdk.Tests
             {
                 ApiKey = "k",
                 DeviceIdentifier = "d",
+                AppVersion = "1.0.0",
                 History = new CollectionHistory(12u, 5000000000UL, 3600u)
             };
             Assert.IsTrue(SessionJsonCodec.TrySerializeSessionStartRequest(reqHist, out string jsonHist, out string errHist), errHist);

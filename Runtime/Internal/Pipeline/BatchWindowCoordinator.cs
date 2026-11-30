@@ -234,6 +234,11 @@ namespace Asparagus.Sdk.Internal.Pipeline
                 return;
             }
 
+            if (!EnsureSampleInCurrentWindow(sample.Clock, sample.TimeUs, onBatchClosed, out bool hasSessionUs, out long sampleSessionUs))
+            {
+                return;
+            }
+
             bool hitsMotionBound = sample.Sensor != Sensor.Magnetometer
                 && _motionAggregator.BoundedMotionSampleCount >= BatchConstants.MaxMotionSamples;
 
@@ -244,6 +249,11 @@ namespace Asparagus.Sdk.Internal.Pipeline
                 if (CloseCurrentWindow(CloseReason.WindowFull, out Batch closed))
                 {
                     SafeNotifyClosed(onBatchClosed, closed);
+                }
+
+                if (hasSessionUs && sampleSessionUs < SessionClock.FloorToWholeSecondUs(_sessionClock.CurrentWindowStartUs))
+                {
+                    return;
                 }
             }
 
@@ -257,6 +267,11 @@ namespace Asparagus.Sdk.Internal.Pipeline
                 return;
             }
 
+            if (!EnsureSampleInCurrentWindow(Clock.Unity, sample.TimeUs, onBatchClosed, out bool hasSessionUs, out long sampleSessionUs))
+            {
+                return;
+            }
+
             if (_touchAggregator.ContactCount >= BatchConstants.MaxTouchContacts
                 || _touchAggregator.TotalTouchSampleCount >= BatchConstants.MaxTouchSamples
                 || TotalWindowGapCount >= BatchConstants.MaxGaps
@@ -265,6 +280,11 @@ namespace Asparagus.Sdk.Internal.Pipeline
                 if (CloseCurrentWindow(CloseReason.WindowFull, out Batch closed))
                 {
                     SafeNotifyClosed(onBatchClosed, closed);
+                }
+
+                if (hasSessionUs && sampleSessionUs < SessionClock.FloorToWholeSecondUs(_sessionClock.CurrentWindowStartUs))
+                {
+                    return;
                 }
             }
 
@@ -356,9 +376,29 @@ namespace Asparagus.Sdk.Internal.Pipeline
             long nowSessionUs = _sessionClock.CurrentSessionUs;
             if (EvaluateBounds(nowSessionUs))
             {
-                if (CloseCurrentWindow(CloseReason.WindowFull, out Batch closed))
+                uint effectiveBatchLengthS = GetEffectiveBatchLengthS();
+                long windowEndUs = _sessionClock.GetWindowEndUs(effectiveBatchLengthS);
+                bool wasTimerFull = nowSessionUs >= windowEndUs;
+
+                if (CloseCurrentWindow(CloseReason.WindowFull, out Batch closed, forceExactFullWindow: wasTimerFull))
                 {
                     SafeNotifyClosed(onBatchClosed, closed);
+
+                    if (wasTimerFull && IsCurrentWindowEmpty())
+                    {
+                        long nextStartUs = SessionClock.FloorToWholeSecondUs(_sessionClock.CurrentWindowStartUs);
+                        long batchLenUs = (long)effectiveBatchLengthS * 1000000L;
+                        if (nowSessionUs >= nextStartUs + batchLenUs)
+                        {
+                            long skipPeriods = (nowSessionUs - nextStartUs) / batchLenUs;
+                            if (skipPeriods > 0L)
+                            {
+                                _sessionClock.AdvanceWindowStartTo(nextStartUs + skipPeriods * batchLenUs);
+                                CaptureWindowOpenSnapshots();
+                            }
+                        }
+                    }
+
                     return true;
                 }
             }
@@ -371,6 +411,11 @@ namespace Asparagus.Sdk.Internal.Pipeline
         /// Header rules and <c>CLOCK_SENSOR</c> presence guarantees, then opens the next window.
         /// </summary>
         public bool CloseCurrentWindow(CloseReason reason, out Batch closedBatch)
+        {
+            return CloseCurrentWindow(reason, out closedBatch, forceExactFullWindow: false);
+        }
+
+        public bool CloseCurrentWindow(CloseReason reason, out Batch closedBatch, bool forceExactFullWindow)
         {
             closedBatch = null;
             if (!_isSessionActive || _identity == null)
@@ -387,9 +432,8 @@ namespace Asparagus.Sdk.Internal.Pipeline
                 long windowStartUs = SessionClock.FloorToWholeSecondUs(_sessionClock.CurrentWindowStartUs);
                 long windowEndUs = _sessionClock.GetWindowEndUs(effectiveBatchLengthS);
                 long nowSessionUs = _sessionClock.CurrentSessionUs;
-                bool timerFull = reason == CloseReason.WindowFull
-                    && nowSessionUs >= windowEndUs
-                    && nowSessionUs < windowEndUs + 1000000L;
+                bool timerFull = forceExactFullWindow
+                    || (reason == CloseReason.WindowFull && nowSessionUs >= windowEndUs);
 
                 long closedUs;
                 if (timerFull)
@@ -579,6 +623,94 @@ namespace Asparagus.Sdk.Internal.Pipeline
             catch
             {
             }
+        }
+
+        private bool EnsureSampleInCurrentWindow(
+            Clock sampleClock,
+            long sampleTimeUs,
+            Action<Batch> onBatchClosed,
+            out bool hasSampleSessionUs,
+            out long sampleSessionUs)
+        {
+            hasSampleSessionUs = TryMapSampleToSessionUs(sampleClock, sampleTimeUs, out sampleSessionUs);
+            if (!hasSampleSessionUs)
+            {
+                return true;
+            }
+
+            uint effectiveBatchLengthS = GetEffectiveBatchLengthS();
+            long windowStartUs = SessionClock.FloorToWholeSecondUs(_sessionClock.CurrentWindowStartUs);
+            if (sampleSessionUs < windowStartUs)
+            {
+                return false;
+            }
+
+            long windowEndUs = _sessionClock.GetWindowEndUs(effectiveBatchLengthS);
+            if (sampleSessionUs >= windowEndUs)
+            {
+                if (CloseCurrentWindow(CloseReason.WindowFull, out Batch closed, forceExactFullWindow: true))
+                {
+                    SafeNotifyClosed(onBatchClosed, closed);
+                }
+
+                long nextStartUs = SessionClock.FloorToWholeSecondUs(_sessionClock.CurrentWindowStartUs);
+                long batchLenUs = (long)effectiveBatchLengthS * 1000000L;
+                if (sampleSessionUs >= nextStartUs + batchLenUs)
+                {
+                    long skipPeriods = (sampleSessionUs - nextStartUs) / batchLenUs;
+                    if (skipPeriods > 0L)
+                    {
+                        _sessionClock.AdvanceWindowStartTo(nextStartUs + skipPeriods * batchLenUs);
+                        CaptureWindowOpenSnapshots();
+                    }
+                }
+
+                long finalStartUs = SessionClock.FloorToWholeSecondUs(_sessionClock.CurrentWindowStartUs);
+                if (sampleSessionUs < finalStartUs)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        public bool TryMapSampleToSessionUs(Clock sampleClock, long sampleTimeUs, out long sampleSessionUs)
+        {
+            switch (sampleClock)
+            {
+                case Clock.Sensor:
+                    if (!_windowOpenClocks.HasSensorUs)
+                    {
+                        sampleSessionUs = 0L;
+                        return false;
+                    }
+                    sampleSessionUs = _windowOpenClocks.SessionUs + (sampleTimeUs - _windowOpenClocks.SensorUs);
+                    return true;
+
+                case Clock.Unity:
+                    sampleSessionUs = _windowOpenClocks.SessionUs + (sampleTimeUs - _windowOpenClocks.UnityUs);
+                    return true;
+
+                case Clock.Session:
+                    sampleSessionUs = sampleTimeUs;
+                    return true;
+
+                default:
+                    sampleSessionUs = 0L;
+                    return false;
+            }
+        }
+
+        private bool IsCurrentWindowEmpty()
+        {
+            return _motionAggregator.TotalMotionSampleCount == 0
+                && _touchAggregator.TotalTouchSampleCount == 0
+                && _eventTracker.CurrentWindowEventCount == 0
+                && _stateTracker.WindowRecords.Count == 0
+                && TotalWindowGapCount == 0
+                && _screenTracker.ScreenChangeCount == 0
+                && _windowLifecycle.Count == 0;
         }
 
         private void CaptureWindowOpenSnapshots()

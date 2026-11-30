@@ -10,8 +10,11 @@
 //
 // From the tag asparagus-contract-v1 on, this file changes by adding only.
 // A field is never removed, renamed, renumbered, given a new type or given a
-// new meaning. Every change raises the schema number above, and every batch
-// carries the number its SDK was built with.
+// new meaning. The schema number above rises with every change of the
+// format's bytes, which is a field, a message or an enum value that is added.
+// A change of comments alone, which says a rule more plainly and changes no
+// byte of a batch, leaves the number as it is. Every batch carries the number
+// that its SDK was built with.
 //
 // A reader ignores a field that it does not know, and keeps an enum number
 // that it does not know.
@@ -34,6 +37,11 @@ package asparagus_contract.v1;
 message Batch {
   Header header = 1;
   repeated SensorBlock sensor_blocks = 2;
+  // The touch of the window. It is there whenever touch is captured, with no
+  // contact when no finger touched. A batch with no touch part says that
+  // touch was not captured in its window: the server then knows nothing of
+  // touch for its seconds, where a touch part with no contact says that
+  // nothing touched.
   Touch touch = 3;
   repeated GameEvent events = 4;
   repeated StateRecord state_records = 5;
@@ -74,14 +82,34 @@ message Header {
 
   // The window, on the session clock. It starts on a whole second. Windows
   // are counted from the session's own first second.
+  //
+  // A batch holds the samples whose own time lies in its window: at or after
+  // its start, and before its end, which is the start plus the length. A
+  // sample at or after the end belongs to the next batch, however late this
+  // batch closes. The collector leaves a sample that lies outside its batch's
+  // window out of everything that it works out: only the raw copy of the
+  // batch holds it.
   sint64 window_start_us = 12;
+  // The length of the window, in whole seconds: 1 or more. A batch that
+  // closes early, at a pause, at a stop of capture or at the session's end,
+  // says the whole seconds that it covers: its window ends on the first whole
+  // second at or after its close, and is at least one second long. The next
+  // batch's window starts there, or later, and the windows after it are
+  // counted from that second. No two batches of a session hold the same
+  // second.
   uint32 window_length_s = 13;
   // When the batch closed, on the session clock. For a full window this is
   // the start plus the length.
+  // For a batch that closes early it is the moment of the close, which lies
+  // in the window's last second or is the window's end.
   sint64 closed_us = 14;
   CloseReason close_reason = 15;
 
   // One reading of every clock, taken together as the window opened.
+  // Together means at one moment, and the readings are taken also while
+  // capture is stopped. The server places every time of the batch by them: a
+  // clock that is read later than the others puts all that it stamped at a
+  // wrong time.
   ClockReading clocks = 16;
   // The last server time the SDK saw. The session clock was set from it.
   ServerAnchor server_anchor = 17;
@@ -137,7 +165,12 @@ message ClockReading {
   // Microseconds since the start of 1970, on the session clock.
   sint64 session_us = 1;
   sint64 unity_us = 2;
-  // Absent when no native source is running.
+  // The phone's sensor clock, read with the others, also while no native
+  // source is running: one that starts inside the window stamps its samples
+  // with this clock. Absent only when the sender has no sensor clock to read.
+  // A batch that holds a sensor block or a gap record on the sensor clock,
+  // and no reading of it, cannot be placed in time: the collector refuses it,
+  // or passes the block over when it is of a sensor that it does not score.
   optional sint64 sensor_us = 3;
   // The phone's own idea of the time, in milliseconds since the start of 1970.
   sint64 wall_utc_ms = 4;

@@ -249,12 +249,34 @@ namespace Asparagus.Sdk.Internal.Time
                         windowLengthS = (uint)roundedUpSeconds;
                     }
 
-                    long nowSessionUs = ComputeSessionUsLocked(_source.SteadyTimeUs);
-                    long nextStartSourceUs = closedUs >= nowSessionUs ? closedUs : nowSessionUs;
-                    _currentWindowStartUs = FloorToWholeSecondUs(nextStartSourceUs);
+                    // Window Rule 2 (Decision 191 / W0-11): no two batches of a session may share a whole second.
+                    long earlyWindowEndUs = _currentWindowStartUs + (long)windowLengthS * MicrosecondsPerSecond;
+                    long flooredNowUs = FloorToWholeSecondUs(ComputeSessionUsLocked(_source.SteadyTimeUs));
+                    _currentWindowStartUs = flooredNowUs > earlyWindowEndUs ? flooredNowUs : earlyWindowEndUs;
                 }
 
                 return windowLengthS;
+            }
+        }
+
+        /// <summary>
+        /// Advances <see cref="CurrentWindowStartUs"/> to an aligned whole-second boundary if ahead,
+        /// allowing empty full-window multiples to be skipped after a stall without breaking alignment.
+        /// </summary>
+        public void AdvanceWindowStartTo(long alignedStartUs)
+        {
+            lock (_sync)
+            {
+                if (!_isSessionActive)
+                {
+                    return;
+                }
+
+                long wholeSecond = FloorToWholeSecondUs(alignedStartUs);
+                if (wholeSecond > _currentWindowStartUs)
+                {
+                    _currentWindowStartUs = wholeSecond;
+                }
             }
         }
 

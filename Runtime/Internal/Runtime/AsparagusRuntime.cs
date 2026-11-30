@@ -49,7 +49,7 @@ namespace Asparagus.Sdk.Internal.Runtime
 
             public void OnMotionSample(in RawMotionSample sample)
             {
-                _owner._windowCoordinator.IngestMotionSample(in sample, _owner._onBatchClosedAction);
+                _owner._pendingMotionDrain.Add(sample);
             }
         }
 
@@ -64,7 +64,41 @@ namespace Asparagus.Sdk.Internal.Runtime
 
             public void OnTouchSample(in RawTouchSample sample)
             {
-                _owner._windowCoordinator.IngestTouchSample(in sample, _owner._onBatchClosedAction);
+                _owner._pendingTouchDrain.Add(sample);
+            }
+        }
+
+        private sealed class MotionSessionTimeComparer : IComparer<RawMotionSample>
+        {
+            private readonly BatchWindowCoordinator _coordinator;
+
+            public MotionSessionTimeComparer(BatchWindowCoordinator coordinator)
+            {
+                _coordinator = coordinator;
+            }
+
+            public int Compare(RawMotionSample a, RawMotionSample b)
+            {
+                long aUs = _coordinator.TryMapSampleToSessionUs(a.Clock, a.TimeUs, out long mappedA) ? mappedA : long.MinValue;
+                long bUs = _coordinator.TryMapSampleToSessionUs(b.Clock, b.TimeUs, out long mappedB) ? mappedB : long.MinValue;
+                return aUs.CompareTo(bUs);
+            }
+        }
+
+        private sealed class TouchSessionTimeComparer : IComparer<RawTouchSample>
+        {
+            private readonly BatchWindowCoordinator _coordinator;
+
+            public TouchSessionTimeComparer(BatchWindowCoordinator coordinator)
+            {
+                _coordinator = coordinator;
+            }
+
+            public int Compare(RawTouchSample a, RawTouchSample b)
+            {
+                long aUs = _coordinator.TryMapSampleToSessionUs(Clock.Unity, a.TimeUs, out long mappedA) ? mappedA : long.MinValue;
+                long bUs = _coordinator.TryMapSampleToSessionUs(Clock.Unity, b.TimeUs, out long mappedB) ? mappedB : long.MinValue;
+                return aUs.CompareTo(bUs);
             }
         }
 
@@ -92,11 +126,15 @@ namespace Asparagus.Sdk.Internal.Runtime
         private readonly AsparagusTransportCoordinator _transport;
         private readonly CoreEventSender _coreEventSender;
 
-        // Pre-cached delegates and adapters -> 0 bytes allocated per frame in Tick()
+        // Pre-cached delegates, adapters, and reusable drain buffers -> 0 bytes allocated per frame in Tick()
         private readonly Action<Batch> _onBatchClosedAction;
         private readonly Action<Batch> _recycleBatchAction;
         private readonly MotionDrainAdapter _motionDrainAdapter;
         private readonly TouchDrainAdapter _touchDrainAdapter;
+        private readonly List<RawMotionSample> _pendingMotionDrain = new List<RawMotionSample>(256);
+        private readonly List<RawTouchSample> _pendingTouchDrain = new List<RawTouchSample>(64);
+        private readonly MotionSessionTimeComparer _motionTimeComparer;
+        private readonly TouchSessionTimeComparer _touchTimeComparer;
 
         // Reusable scratch dictionary for FireEvent legacy shim
         private readonly object _fireEventLock = new object();
@@ -216,6 +254,8 @@ namespace Asparagus.Sdk.Internal.Runtime
             _recycleBatchAction = _windowCoordinator.RecycleBatch;
             _motionDrainAdapter = new MotionDrainAdapter(this);
             _touchDrainAdapter = new TouchDrainAdapter(this);
+            _motionTimeComparer = new MotionSessionTimeComparer(_windowCoordinator);
+            _touchTimeComparer = new TouchSessionTimeComparer(_windowCoordinator);
 
             _transport.HistoryProvider = GetHistoryForNextSessionStart;
             _transport.OnBeforeSessionActivated = HandleBeforeSessionActivated;
@@ -442,14 +482,41 @@ namespace Asparagus.Sdk.Internal.Runtime
                 DeviceMetadataSnapshot meta = CollectDeviceMetadata(appVersion, buildNumber);
                 _lastDeviceMetadata = meta;
 
+                // Decision 162 (W7-10): app_version is required on every session start (including demo=true),
+                // sent verbatim without trimming (1..1024 UTF-8 bytes).
+                string resolvedAppVersion = !string.IsNullOrEmpty(appVersion)
+                    ? appVersion
+                    : (meta != null ? meta.AppVersion : string.Empty);
+#if UNITY_5_3_OR_NEWER
+                if (string.IsNullOrEmpty(resolvedAppVersion))
+                {
+                    try
+                    {
+                        string unityVersion = UnityEngine.Application.version;
+                        if (!string.IsNullOrEmpty(unityVersion))
+                        {
+                            resolvedAppVersion = unityVersion;
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+#endif
+                if (string.IsNullOrEmpty(resolvedAppVersion))
+                {
+                    resolvedAppVersion = "0.0.0";
+                }
+                resolvedAppVersion = Utf8StringBounds.TruncateUtf8(resolvedAppVersion, BatchConstants.MaxHeaderStringBytes);
+
                 SessionStartRequest req = new SessionStartRequest
                 {
                     ApiKey = trimmedKey,
-                    DeviceIdentifier = meta.DeviceIdentifier,
-                    Platform = meta.Platform,
-                    Device = meta.DeviceProperties,
-                    AppVersion = meta.AppVersion,
-                    BuildNumber = meta.BuildNumber,
+                    DeviceIdentifier = meta != null ? meta.DeviceIdentifier : string.Empty,
+                    Platform = meta != null ? meta.Platform : Platform.Unspecified,
+                    Device = meta != null ? meta.DeviceProperties : null,
+                    AppVersion = resolvedAppVersion,
+                    BuildNumber = meta != null ? meta.BuildNumber : string.Empty,
                     Demo = demo
                 };
                 req.SetSdkVersion(_sdkVersion);
@@ -962,8 +1029,6 @@ namespace Asparagus.Sdk.Internal.Runtime
                         _motionCoordinator.OnApplicationPause(false, unityUs);
                     }
 
-                    ApplyEffectiveTouchPaused();
-
                     if (_windowCoordinator.IsSessionActive)
                     {
                         SessionResumeResult resume = _sessionClock.OnResume(
@@ -972,6 +1037,7 @@ namespace Asparagus.Sdk.Internal.Runtime
 
                         if (resume == SessionResumeResult.StartNewSession)
                         {
+                            ApplyEffectiveTouchPaused();
                             StopCaptureSources();
                             _windowCoordinator.EndSession();
                             _hasTelemetryStopSessionUs = false;
@@ -997,7 +1063,8 @@ namespace Asparagus.Sdk.Internal.Runtime
                         else
                         {
                             // 1. Drain any samples/gaps buffered by native sensors during a short pause (e.g. full-screen ad)
-                            //    and close that pause-buffered window before snapping the foreground resume window.
+                            //    and close that pause-buffered window BEFORE re-enabling foreground touch capture so
+                            //    background pause batches accurately omit Batch.Touch (Window Rule 3).
                             if (_transport.IsCollectingEnabled && !_telemetryStoppedByGame)
                             {
                                 DrainCaptureSourcesIfRunning(unityUs);
@@ -1021,11 +1088,17 @@ namespace Asparagus.Sdk.Internal.Runtime
 
                             _windowCoordinator.RecordLifecycle(new LifecycleRecord(unityUs, LifecycleKind.Resumed));
 
+                            ApplyEffectiveTouchPaused();
+
                             if (_transport.IsCollectingEnabled && !_telemetryStoppedByGame && !_motionSource.IsRunning)
                             {
                                 StartCaptureSources(_transport.ActiveSettings);
                             }
                         }
+                    }
+                    else
+                    {
+                        ApplyEffectiveTouchPaused();
                     }
                 }
             }
@@ -1436,6 +1509,7 @@ namespace Asparagus.Sdk.Internal.Runtime
                     response.ServerUtcMs,
                     roundTripMs,
                     _touchSource != null ? _touchSource.CurrentTouchMode : TouchMode.Unspecified);
+                SyncTouchAggregatorCaptureState();
             }
             catch
             {
@@ -1700,6 +1774,8 @@ namespace Asparagus.Sdk.Internal.Runtime
             catch
             {
             }
+
+            SyncTouchAggregatorCaptureState();
         }
 
         private void DrainCaptureSourcesIfRunning()
@@ -1709,13 +1785,12 @@ namespace Asparagus.Sdk.Internal.Runtime
 
         private void DrainCaptureSourcesIfRunning(long unityUs)
         {
+            _pendingMotionDrain.Clear();
+            _pendingTouchDrain.Clear();
+
             if (_motionSource != null && _motionSource.IsRunning)
             {
                 _motionSource.DrainSamples(_motionDrainAdapter, unityUs);
-                while (_motionSource.TryConsumeOverflowGap(out GapRecord motionGap))
-                {
-                    _windowCoordinator.RecordGap(motionGap, _onBatchClosedAction);
-                }
             }
 
             if (_touchSource != null && _touchSource.IsRunning)
@@ -1727,6 +1802,67 @@ namespace Asparagus.Sdk.Internal.Runtime
                 }
 
                 _touchSource.DrainSamples(_touchDrainAdapter, unityUs);
+            }
+
+            // Merge motion and touch samples chronologically so a boundary-crossing sample from one
+            // source never closes the active window before in-window samples from another source are ingested.
+            int motionCount = _pendingMotionDrain.Count;
+            int touchCount = _pendingTouchDrain.Count;
+            if (motionCount > 1 && IsMotionOutOfOrder())
+            {
+                _pendingMotionDrain.Sort(_motionTimeComparer);
+            }
+            if (touchCount > 1 && IsTouchOutOfOrder())
+            {
+                _pendingTouchDrain.Sort(_touchTimeComparer);
+            }
+
+            int mi = 0;
+            int ti = 0;
+            while (mi < motionCount && ti < touchCount)
+            {
+                RawMotionSample m = _pendingMotionDrain[mi];
+                RawTouchSample t = _pendingTouchDrain[ti];
+                long mUs = _windowCoordinator.TryMapSampleToSessionUs(m.Clock, m.TimeUs, out long mappedM) ? mappedM : long.MinValue;
+                long tUs = _windowCoordinator.TryMapSampleToSessionUs(Clock.Unity, t.TimeUs, out long mappedT) ? mappedT : long.MinValue;
+
+                if (mUs <= tUs)
+                {
+                    _windowCoordinator.IngestMotionSample(in m, _onBatchClosedAction);
+                    mi++;
+                }
+                else
+                {
+                    _windowCoordinator.IngestTouchSample(in t, _onBatchClosedAction);
+                    ti++;
+                }
+            }
+
+            while (mi < motionCount)
+            {
+                RawMotionSample m = _pendingMotionDrain[mi++];
+                _windowCoordinator.IngestMotionSample(in m, _onBatchClosedAction);
+            }
+
+            while (ti < touchCount)
+            {
+                RawTouchSample t = _pendingTouchDrain[ti++];
+                _windowCoordinator.IngestTouchSample(in t, _onBatchClosedAction);
+            }
+
+            _pendingMotionDrain.Clear();
+            _pendingTouchDrain.Clear();
+
+            if (_motionSource != null && _motionSource.IsRunning)
+            {
+                while (_motionSource.TryConsumeOverflowGap(out GapRecord motionGap))
+                {
+                    _windowCoordinator.RecordGap(motionGap, _onBatchClosedAction);
+                }
+            }
+
+            if (_touchSource != null && _touchSource.IsRunning)
+            {
                 while (_touchSource.TryConsumeOverflowGap(out GapRecord touchGap))
                 {
                     _windowCoordinator.RecordGap(touchGap, _onBatchClosedAction);
@@ -1734,19 +1870,81 @@ namespace Asparagus.Sdk.Internal.Runtime
             }
         }
 
+        private bool IsMotionOutOfOrder()
+        {
+            long prev = long.MinValue;
+            for (int i = 0; i < _pendingMotionDrain.Count; i++)
+            {
+                RawMotionSample s = _pendingMotionDrain[i];
+                long cur = _windowCoordinator.TryMapSampleToSessionUs(s.Clock, s.TimeUs, out long mapped) ? mapped : long.MinValue;
+                if (cur < prev)
+                {
+                    return true;
+                }
+                prev = cur;
+            }
+            return false;
+        }
+
+        private bool IsTouchOutOfOrder()
+        {
+            long prev = long.MinValue;
+            for (int i = 0; i < _pendingTouchDrain.Count; i++)
+            {
+                RawTouchSample s = _pendingTouchDrain[i];
+                long cur = _windowCoordinator.TryMapSampleToSessionUs(Clock.Unity, s.TimeUs, out long mapped) ? mapped : long.MinValue;
+                if (cur < prev)
+                {
+                    return true;
+                }
+                prev = cur;
+            }
+            return false;
+        }
+
         private void ApplyEffectiveTouchPaused()
         {
-            if (_touchSource == null) return;
-#if UNITY_5_3_OR_NEWER
-            bool paused = _isPaused || _userTouchPaused || _keyboardTouchPaused;
-#else
-            bool paused = _isPaused || _userTouchPaused;
-#endif
+            if (_touchSource == null)
+            {
+                _touchAggregator.SetTouchCaptureActive(false);
+                return;
+            }
+            bool paused = IsEffectiveTouchPaused();
             _touchSource.SetTouchPaused(paused);
             if (paused)
             {
                 _touchAggregator.CancelActiveTouches();
             }
+            SyncTouchAggregatorCaptureState();
+        }
+
+        private bool IsEffectiveTouchPaused()
+        {
+#if UNITY_5_3_OR_NEWER
+            return _isPaused || _userTouchPaused || _keyboardTouchPaused;
+#else
+            return _isPaused || _userTouchPaused;
+#endif
+        }
+
+        private void SyncTouchAggregatorCaptureState()
+        {
+            if (_touchSource == null)
+            {
+                _touchAggregator.SetTouchCaptureActive(false);
+                return;
+            }
+
+            TouchMode currentMode = _touchSource.CurrentTouchMode;
+            if (currentMode != TouchMode.Unspecified)
+            {
+                _touchAggregator.TouchMode = currentMode;
+            }
+
+            bool isActive = _touchSource.IsRunning
+                && currentMode != TouchMode.Unspecified
+                && !IsEffectiveTouchPaused();
+            _touchAggregator.SetTouchCaptureActive(isActive);
         }
 
         private void UpdateKeyboardTouchPause()

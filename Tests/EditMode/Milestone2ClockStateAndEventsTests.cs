@@ -110,12 +110,12 @@ namespace Asparagus.Sdk.Tests
             Assert.AreEqual(10u, fullLen);
             Assert.AreEqual(1794733930000000L, clock.CurrentWindowStartUs);
 
-            // Early close after 2.3s
+            // Early close after 2.3s (Window Rule 2 / Decision 191: covers [..930, ..933), next starts at ..933)
             source.SteadyTimeUs += 2300000L;
             long earlyClosedUs = clock.CurrentSessionUs;
             uint earlyLen = clock.AdvanceWindow(earlyClosedUs, false, 10u);
             Assert.AreEqual(3u, earlyLen);
-            Assert.AreEqual(1794733932000000L, clock.CurrentWindowStartUs);
+            Assert.AreEqual(1794733933000000L, clock.CurrentWindowStartUs);
             Assert.AreEqual(0L, clock.CurrentWindowStartUs % 1000000L);
         }
 

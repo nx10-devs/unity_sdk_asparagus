@@ -347,7 +347,7 @@ namespace Asparagus.Sdk.Tests
                 }
             }");
 
-            SessionStartRequest req = new SessionStartRequest { ApiKey = "k", DeviceIdentifier = "d", Platform = Platform.Android };
+            SessionStartRequest req = new SessionStartRequest { ApiKey = "k", DeviceIdentifier = "d", Platform = Platform.Android, AppVersion = "1.0.0" };
             Assert.IsTrue(transport.StartSessionViaControlPlane("https://cp.stage", req));
             Assert.AreEqual(TransportState.WaitingSessionRetry, transport.State);
             Assert.IsFalse(transport.IsCollectingEnabled);
@@ -419,7 +419,7 @@ namespace Asparagus.Sdk.Tests
                     ""settings"": { ""compress"": true, ""retry_first_wait_ms"": 1000, ""retry_longest_wait_ms"": 10000 }
                 }
             }");
-            transport.StartSessionViaControlPlane("https://cp.stage", new SessionStartRequest { ApiKey = "k", DeviceIdentifier = "d" });
+            transport.StartSessionViaControlPlane("https://cp.stage", new SessionStartRequest { ApiKey = "k", DeviceIdentifier = "d", AppVersion = "1.0.0" });
 
             // Queue 3 batches from session-1:
             // Batch 1: 503 (keep) -> retry -> 200 (delete)
@@ -710,7 +710,7 @@ namespace Asparagus.Sdk.Tests
             AsparagusTransportCoordinator transport = new AsparagusTransportCoordinator(
                 http, worker, sessionClock, clock, new RetryBackoffPolicy(() => 0.0));
 
-            SessionStartRequest req = new SessionStartRequest { ApiKey = "k", DeviceIdentifier = "d" };
+            SessionStartRequest req = new SessionStartRequest { ApiKey = "k", DeviceIdentifier = "d", AppVersion = "1.0.0" };
             Assert.IsTrue(transport.StartSessionViaControlPlane("https://cp.stage", req));
             Assert.AreEqual(1, http.Requests.Count);
             Assert.AreEqual(TransportState.StartingSession, transport.State);

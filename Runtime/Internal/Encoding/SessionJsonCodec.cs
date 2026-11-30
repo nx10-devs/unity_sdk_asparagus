@@ -52,6 +52,12 @@ namespace Asparagus.Sdk.Internal.Encoding
                 return false;
             }
 
+            if (string.IsNullOrEmpty(request.AppVersion))
+            {
+                error = "SessionStartRequest.AppVersion is required (Decision 162).";
+                return false;
+            }
+
             try
             {
                 output.Clear();
@@ -88,11 +94,9 @@ namespace Asparagus.Sdk.Internal.Encoding
                     AppendDeviceProperties(output, request.Device);
                 }
 
-                if (!string.IsNullOrEmpty(request.AppVersion))
-                {
-                    AppendFieldName(output, "app_version", ref first);
-                    AppendJsonString(output, request.AppVersion);
-                }
+                string boundedAppVersion = Utf8StringBounds.TruncateUtf8(request.AppVersion, BatchConstants.MaxHeaderStringBytes);
+                AppendFieldName(output, "app_version", ref first);
+                AppendJsonString(output, boundedAppVersion);
 
                 if (!string.IsNullOrEmpty(request.BuildNumber))
                 {

@@ -40,6 +40,8 @@ namespace Asparagus.Sdk.Internal.Capture
 
         private int _totalTouchSampleCount;
         private long _sessionTouchSampleCount;
+        private bool _isTouchCaptureActive;
+        private bool _wasTouchCapturedInWindow;
 
         public TouchWindowAggregator()
         {
@@ -49,7 +51,27 @@ namespace Asparagus.Sdk.Internal.Capture
         public TouchMode TouchMode
         {
             get { return _touchMode; }
-            set { _touchMode = value; }
+            set
+            {
+                _touchMode = value;
+                if (_isTouchCaptureActive && _touchMode != TouchMode.Unspecified)
+                {
+                    _wasTouchCapturedInWindow = true;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Tracks whether touch capture is currently active so Window Rule 3 (Decision 191 / W0-11)
+        /// emits <c>Batch.Touch</c> (with 0 contacts when untouched) whenever touch was captured in the window.
+        /// </summary>
+        public void SetTouchCaptureActive(bool active)
+        {
+            _isTouchCaptureActive = active;
+            if (active && _touchMode != TouchMode.Unspecified)
+            {
+                _wasTouchCapturedInWindow = true;
+            }
         }
 
         public int ContactCount
@@ -97,6 +119,10 @@ namespace Asparagus.Sdk.Internal.Capture
         {
             SessionSettings s = settings ?? SessionSettings.CreateDefaults();
             _touchMode = mode;
+            if (_isTouchCaptureActive && _touchMode != TouchMode.Unspecified)
+            {
+                _wasTouchCapturedInWindow = true;
+            }
             _requestedHz = s.TouchHz;
             _minStepUs = s.TouchHz > 0u ? (long)Math.Round(1000000.0 / s.TouchHz, MidpointRounding.AwayFromZero) : 0L;
             _holdTolerance = s.TouchHoldTolerance;
@@ -251,8 +277,10 @@ namespace Asparagus.Sdk.Internal.Capture
                 }
             }
 
+            bool shouldEmitTouch = emittedCount > 0 || (_wasTouchCapturedInWindow && _touchMode != TouchMode.Unspecified);
             _totalTouchSampleCount = 0;
-            return emittedCount > 0;
+            _wasTouchCapturedInWindow = _isTouchCaptureActive && _touchMode != TouchMode.Unspecified;
+            return shouldEmitTouch;
         }
 
         /// <summary>
@@ -299,6 +327,8 @@ namespace Asparagus.Sdk.Internal.Capture
             _windowGaps.Clear();
             _totalTouchSampleCount = 0;
             _sessionTouchSampleCount = 0L;
+            _isTouchCaptureActive = false;
+            _wasTouchCapturedInWindow = false;
         }
 
         public void RecycleTouch(Touch touch)

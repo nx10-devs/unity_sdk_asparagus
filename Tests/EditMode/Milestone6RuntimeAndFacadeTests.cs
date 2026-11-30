@@ -773,58 +773,74 @@ namespace Asparagus.Sdk.Tests
                 Assert.AreEqual(1, resumedFg.Lifecycle.Count);
                 Assert.AreEqual(LifecycleKind.Resumed, resumedFg.Lifecycle[0].Kind);
 
-                // (b) 25s full-screen ad pause with native buffered samples during [610s..635s]
-                // Anchor next pause cleanly at exact t = 620s
+                // (b) 25s full-screen ad pause with native buffered samples during [620s..645s]
+                // Anchor next pause cleanly at exact t = 620s (SensorUs advances alongside SteadyTimeUs)
                 clock.SteadyTimeUs = 620000000L;
                 clock.UnityTimeUs = 620100000L;
                 clock.WallUtcMs = baseUtcMs + 620000L;
+                clock.SensorUs = 5000000L + 620000000L; // 625000000L
                 rt.OnApplicationPause(true);
                 http.EnqueueResponse(200L, new byte[] { 0x08, 0x01 });
                 rt.Tick();
                 Assert.AreEqual(4, http.Calls.Count);
 
-                // Native ring buffer captures samples during 25s ad pause
+                // Native ring buffer captures samples during 25s ad pause: +5s (in [620s, 630s)) and +15s (in [630s, 640s))
                 motion.QueueSample(new RawMotionSample(
                     Sensor.Accelerometer, CaptureSource.NativeAndroid, FallbackReason.Unspecified,
-                    Clock.Sensor, ValueUnit.MetresPerSecondSquared, 625000000L, 0.1f, 0.2f, 9.81f));
+                    Clock.Sensor, ValueUnit.MetresPerSecondSquared, 630000000L, 0.1f, 0.2f, 9.81f));
                 motion.QueueSample(new RawMotionSample(
                     Sensor.Accelerometer, CaptureSource.NativeAndroid, FallbackReason.Unspecified,
-                    Clock.Sensor, ValueUnit.MetresPerSecondSquared, 635000000L, 0.2f, 0.1f, 9.80f));
+                    Clock.Sensor, ValueUnit.MetresPerSecondSquared, 640000000L, 0.2f, 0.1f, 9.80f));
 
                 clock.SteadyTimeUs += 25000000L; // +25s -> t = 645s
                 clock.UnityTimeUs += 25000000L;
                 clock.WallUtcMs += 25000L;
+                clock.SensorUs += 25000000L; // 650000000L
                 rt.OnApplicationPause(false);
 
-                // Resume must have flushed the 25s ad-buffered samples into a single 25s batch!
-                Assert.AreEqual(1, rt.DiskQueue.QueuedCount, "Ad-buffered native samples must flush into one pause-buffered batch on resume");
+                // Resume must have partitioned the 25s ad-buffered samples into two non-overlapping 10s WindowFull batches!
+                Assert.AreEqual(2, rt.DiskQueue.QueuedCount, "Ad-buffered native samples spanning [620s..640s) must split into 2 non-overlapping batches");
                 http.EnqueueResponse(200L, new byte[] { 0x08, 0x01 });
                 rt.Tick();
-                Assert.AreEqual(5, http.Calls.Count);
+                http.EnqueueResponse(200L, new byte[] { 0x08, 0x01 });
+                rt.Tick();
+                Assert.AreEqual(6, http.Calls.Count);
 
-                Assert.IsTrue(BatchProtobufCodec.TryDecodeBatch(http.Calls[4].BodyCopy, 0, http.Calls[4].BodyCopy.Length, out Batch adBatch, out _));
-                Assert.AreEqual(baseUs + 620000000L, adBatch.Header.WindowStartUs);
-                Assert.AreEqual(25u, adBatch.Header.WindowLengthS, "25s ad-buffered batch must span 25s (<= 150s)");
-                Assert.AreEqual(baseUs + 645000000L, adBatch.Header.ClosedUs);
-                Assert.AreEqual(1, adBatch.SensorBlocks.Count);
-                Assert.AreEqual(2u, adBatch.SensorBlocks[0].SampleCount);
+                Assert.IsTrue(BatchProtobufCodec.TryDecodeBatch(http.Calls[4].BodyCopy, 0, http.Calls[4].BodyCopy.Length, out Batch adBatch1, out _));
+                Assert.AreEqual(baseUs + 620000000L, adBatch1.Header.WindowStartUs);
+                Assert.AreEqual(10u, adBatch1.Header.WindowLengthS);
+                Assert.AreEqual(baseUs + 630000000L, adBatch1.Header.ClosedUs);
+                Assert.AreEqual(CloseReason.WindowFull, adBatch1.Header.CloseReason);
+                Assert.AreEqual(1, adBatch1.SensorBlocks.Count);
+                Assert.AreEqual(1u, adBatch1.SensorBlocks[0].SampleCount);
+                Assert.IsNull(adBatch1.Touch, "Touch was paused during background ad pause");
+
+                Assert.IsTrue(BatchProtobufCodec.TryDecodeBatch(http.Calls[5].BodyCopy, 0, http.Calls[5].BodyCopy.Length, out Batch adBatch2, out _));
+                Assert.AreEqual(baseUs + 630000000L, adBatch2.Header.WindowStartUs);
+                Assert.AreEqual(10u, adBatch2.Header.WindowLengthS);
+                Assert.AreEqual(baseUs + 640000000L, adBatch2.Header.ClosedUs);
+                Assert.AreEqual(CloseReason.WindowFull, adBatch2.Header.CloseReason);
+                Assert.AreEqual(1, adBatch2.SensorBlocks.Count);
+                Assert.AreEqual(1u, adBatch2.SensorBlocks[0].SampleCount);
+                Assert.IsNull(adBatch2.Touch, "Touch was paused during background ad pause");
 
                 // Additional ticks right after ad resume must NOT produce catch-up spam; foreground window starts cleanly at +645s!
                 for (int f = 0; f < 5; f++)
                 {
                     clock.SteadyTimeUs += 16000L;
                     clock.UnityTimeUs += 16000L;
+                    clock.SensorUs += 16000L;
                     rt.Tick();
                 }
                 Assert.AreEqual(0, rt.DiskQueue.QueuedCount);
-                Assert.AreEqual(5, http.Calls.Count);
+                Assert.AreEqual(6, http.Calls.Count);
 
                 Assert.IsTrue(rt.ForceCloseCurrentWindow(CloseReason.WindowFull));
                 http.EnqueueResponse(200L, new byte[] { 0x08, 0x01 });
                 rt.Tick();
-                Assert.AreEqual(6, http.Calls.Count);
+                Assert.AreEqual(7, http.Calls.Count);
 
-                Assert.IsTrue(BatchProtobufCodec.TryDecodeBatch(http.Calls[5].BodyCopy, 0, http.Calls[5].BodyCopy.Length, out Batch postAdFg, out _));
+                Assert.IsTrue(BatchProtobufCodec.TryDecodeBatch(http.Calls[6].BodyCopy, 0, http.Calls[6].BodyCopy.Length, out Batch postAdFg, out _));
                 Assert.AreEqual(baseUs + 645000000L, postAdFg.Header.WindowStartUs, "Post-ad foreground window must start cleanly at +645s");
                 Assert.AreEqual(baseUs + 645000000L, postAdFg.Header.Clocks.SessionUs);
                 Assert.AreEqual(1, postAdFg.Lifecycle.Count);

@@ -148,12 +148,21 @@ message SessionStartResponse {
   string batch_endpoint = 8;
   // Where a request for a player's data goes, and where a request to forget
   // a player goes.
+  //
+  // Both are always filled. Each is also an entry of `endpoints` below:
+  // access_request and forget_request, each with the version "1". When the
+  // list holds that entry, this field holds the entry's address. An SDK
+  // that reads the list may take the two addresses from either place.
   string access_request_endpoint = 9;
   string forget_request_endpoint = 10;
 
   Settings settings = 11;
 
   // Models the SDK may fetch.
+  //
+  // An asparagus SDK does not go by this list for an inference: it goes by
+  // the setting `inference_ad_propensity` and by the entry
+  // `ad_propensity_model` of `endpoints` below.
   repeated ModelReference models = 12;
 
   // The label of the share of the game's devices that this device belongs
@@ -162,6 +171,33 @@ message SessionStartResponse {
   // are. It is there also when the device's share does not collect. Empty
   // when the game has no shares.
   string settings_label = 13;
+
+  // The endpoints that the SDK may call, each under a name and a version.
+  // The list is what the Control Plane holds, in its order. It may be
+  // empty, and an answer with an empty list leaves the field out.
+  //
+  // The SDK finds an endpoint by its name and its version together, both
+  // compared as they are written, and calls the address as it is given. An
+  // entry whose name the SDK does not know is nothing to it, and so is an
+  // entry whose version it does not know: it skips the entry and goes on.
+  // One name may be there under several versions. No name is there twice
+  // under one version.
+  //
+  // The batch endpoint is never in the list: it is `batch_endpoint` above.
+  //
+  // The names that this file knows:
+  //   access_request, version "1"   Where a request for a player's data
+  //                                 goes. The same call as for
+  //                                 `access_request_endpoint`.
+  //   forget_request, version "1"   Where a request to forget a player
+  //                                 goes. The same call as for
+  //                                 `forget_request_endpoint`.
+  //   ad_propensity_model, version "1"
+  //                                 Where the file of the ad propensity
+  //                                 model is fetched from: a plain fetch
+  //                                 of the address. See the setting
+  //                                 `inference_ad_propensity`.
+  repeated NamedEndpoint endpoints = 14;
 }
 
 enum MotionSource {
@@ -264,6 +300,35 @@ message Settings {
   // captured. A tolerance of zero folds only exact repeats.
   optional uint32 magnetometer_hz = 26;
   optional uint32 magnetometer_hold_tolerance = 27;
+
+  // Inference: the answer of a model that runs on the phone, which a game
+  // asks the SDK for. This switch permits one kind of it, ad propensity.
+  // Off permits nothing, and so does a setting that is left out: an SDK's
+  // built-in value is off.
+  //
+  // The model's file is at the entry `ad_propensity_model`, version "1",
+  // of `endpoints` in the answer, which the SDK finds as it finds every
+  // endpoint: by its name and its version together. The version is that
+  // of the call, a plain fetch of the address, and not the model's own: a
+  // new model is a new address. The SDK keeps its copy of the file under
+  // the address that it came from, and fetches again when the address
+  // changes. With the switch on, the SDK fetches the file as the session
+  // starts, before any call of the game. A fetch that fails is tried
+  // again after the waits between upload attempts, and at the next
+  // session start: it never holds up a session or a call of the game.
+  // With the switch off the SDK fetches nothing, though the entry is in
+  // the list.
+  //
+  // A call of the game for the inference answers in one of three ways,
+  // which the game can tell apart:
+  //   a result             The switch is on, and the SDK holds the model.
+  //   not permitted        The switch is off or left out in the answer
+  //                        that started the session, or no session has
+  //                        started in this run of the app.
+  //   not yet downloaded   The switch is on, and the SDK does not hold the
+  //                        model: the fetch runs, the fetch failed, or
+  //                        the list has no such entry.
+  optional bool inference_ad_propensity = 28;
 }
 
 message ModelReference {
@@ -278,4 +343,16 @@ message ModelReference {
   string download_url = 4;
   // The names of the values to pass to the model.
   repeated string arguments = 5;
+}
+
+// One endpoint that the SDK may call.
+message NamedEndpoint {
+  // What the endpoint is for, such as "access_request": small letters,
+  // digits and underscores, and a letter first.
+  string name = 1;
+  // The version of the call that the endpoint takes, such as "1". A text,
+  // compared as it is written: "1" and "01" are two versions.
+  string version = 2;
+  // The address, whole. The SDK calls it as it is given.
+  string url = 3;
 }

@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using Asparagus.Sdk.Contracts;
 using Asparagus.Sdk.Internal.Capture;
+using Asparagus.Sdk.Internal.Encoding;
 
 namespace Asparagus.Sdk.Internal.Runtime
 {
@@ -40,7 +41,8 @@ namespace Asparagus.Sdk.Internal.Runtime
         {
             Platform platform = UnityCaptureSourceFactory.DetectRuntimePlatform();
             string deviceId = _fallbackDeviceId;
-            string appVersion = !string.IsNullOrEmpty(appVersionOverride) ? appVersionOverride : "0.0.0";
+            // Decision 162 (W7-10): preserve app_version verbatim without trimming (whitespace is a valid version).
+            string appVersion = !string.IsNullOrEmpty(appVersionOverride) ? appVersionOverride : string.Empty;
             string buildNumber = !string.IsNullOrEmpty(buildNumberOverride) ? buildNumberOverride : string.Empty;
             string maker = string.Empty;
             string model = "Unknown";
@@ -139,6 +141,12 @@ namespace Asparagus.Sdk.Internal.Runtime
 
             maker = InferMaker(platform, model);
 #endif
+
+            if (string.IsNullOrEmpty(appVersion))
+            {
+                appVersion = "0.0.0";
+            }
+            appVersion = Utf8StringBounds.TruncateUtf8(appVersion, BatchConstants.MaxHeaderStringBytes);
 
             ScreenRecord screen = default;
             if (screenInfoProvider != null)

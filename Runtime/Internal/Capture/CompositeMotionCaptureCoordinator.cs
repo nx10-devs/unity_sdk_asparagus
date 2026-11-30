@@ -287,9 +287,9 @@ namespace Asparagus.Sdk.Internal.Capture
         {
             try
             {
-                if ((HasAnyActiveNativeSensor() || _usedNativeInCurrentWindow)
-                    && _nativeBridge != null
-                    && _nativeBridge.IsPluginAvailable)
+                // Window Rule 4 (Decision 196 / W0-11): always read sensor_us together with the other clocks
+                // whenever the platform has a native sensor clock, even while capture is stopped or using Unity.
+                if (_nativeBridge != null && _nativeBridge.IsPluginAvailable)
                 {
                     return _nativeBridge.TryGetSensorClockUs(out sensorUs);
                 }

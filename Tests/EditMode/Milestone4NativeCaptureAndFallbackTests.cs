@@ -531,9 +531,20 @@ namespace Asparagus.Sdk.Tests
             Assert.IsTrue(coord.TryGetSensorTimeUs(out long stillPresentUs));
             Assert.AreEqual(9007199254740993L, stillPresentUs);
 
-            // After window closes and resets window sensor clock flag, next window omits sensor_us
+            // Window Rule 4 (Decision 196 / W0-11): sensor_us is always read while native sensor clock is available,
+            // even after resetting the window flag or when capture is stopped; absent only when no sensor clock exists.
             coord.ResetWindowSensorClockFlag();
+            Assert.IsTrue(coord.TryGetSensorTimeUs(out long stillAvailableAfterReset));
+            Assert.AreEqual(9007199254740993L, stillAvailableAfterReset);
+
+            bridge.IsPluginAvailable = false;
             Assert.IsFalse(coord.TryGetSensorTimeUs(out _));
+
+            CompositeMotionCaptureCoordinator noBridgeCoord = new CompositeMotionCaptureCoordinator(
+                Platform.Editor,
+                nativeBridge: null,
+                unityFallbackSource: new MockUnityMotionSource());
+            Assert.IsFalse(noBridgeCoord.TryGetSensorTimeUs(out _));
         }
 
         // ====================================================================
