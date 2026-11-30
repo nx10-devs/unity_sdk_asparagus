@@ -15,7 +15,7 @@ namespace Asparagus.Sdk.Samples
     /// Portrait-phone-friendly, safe-area-inset, high-contrast IMGUI Test &amp; Diagnostics Panel backed by central
     /// <see cref="AsparagusConfig"/> (<c>Assets/NX10/Resources/AsparagusConfig.asset</c>).
     /// Exposes all 55 game-sent Core Events (plus Rule 19 automatic SDK lifecycle event info = all 58 contract events),
-    /// Standard Attributes, Decision 209 on-device Ad Propensity features/evaluation, and offline batch export.
+    /// v1.4.0 stateful lifecycle handles, fluent state batching, Decision 209 on-device Ad Propensity evaluation, and offline batch export.
     /// Open <b>Tools -&gt; Asparagus SDK -&gt; Configuration</b> to configure Staging and Production keys.
     /// </summary>
     public sealed class AsparagusStageTestPanel : MonoBehaviour
@@ -85,6 +85,11 @@ namespace Asparagus.Sdk.Samples
         private int _playerLevelCounter = 2;
         private long _simTimestampUs = 1000000L;
         private string _lastExportSummary = string.Empty;
+
+        // v1.4.0 stateful lifecycle handles
+        private AsparagusLevelHandle _activeLevelHandle;
+        private AsparagusAdHandle _activeAdHandle;
+        private AsparagusOfferHandle _activeOfferHandle;
 
         // Section collapse toggles (1, 2, 4, 6 expanded by default for portrait phone usability)
         private bool _expandSession = true;
@@ -287,15 +292,27 @@ namespace Asparagus.Sdk.Samples
             }
         }
 
+        private static string FormatSessionStateLabel(in AsparagusStatusSnapshot s)
+        {
+            if (s.IsRefusedForAppRun) return "REFUSED";
+            if (s.IsSessionActive) return "ACTIVE";
+            if (s.HasActiveSession) return "STARTED (No Upload URL)";
+            return "IDLE";
+        }
+
         private void DrawPinnedSummaryCard(in AsparagusStatusSnapshot s)
         {
             GUILayout.BeginVertical(_summaryCardStyle);
             GUILayout.Label(
-                "Session: " + (s.IsSessionActive ? "ACTIVE" : "IDLE")
+                "Session: " + FormatSessionStateLabel(in s)
                 + " | Collecting: " + s.IsCollecting
                 + " | Env: " + s.ActiveEnvironment
                 + " | Seq #" + s.NextSequence,
                 _summaryLineStyle);
+            if (!string.IsNullOrEmpty(s.LastStatusDetail))
+            {
+                GUILayout.Label("Status: " + s.LastStatusDetail, _summaryLineStyle);
+            }
             GUILayout.Label(
                 "Motion: " + s.WindowTotalMotionSamples + " (" + s.ActiveMotionSource + ")"
                 + " | Touch: " + s.WindowTouchContacts + " / " + s.WindowTouchSamples
@@ -318,8 +335,7 @@ namespace Asparagus.Sdk.Samples
                 return;
             }
 
-            bool isEditorOrDev = Application.isEditor || Debug.isDebugBuild;
-            AsparagusEnvironment resolvedEnv = _runtimeConfig.ResolveEnvironment(isEditorOrDev);
+            AsparagusEnvironment resolvedEnv = _runtimeConfig.ResolveEnvironment(Application.isEditor, Debug.isDebugBuild);
             string resolvedUrl = AsparagusEndpoints.GetControlPlaneBaseUrl(resolvedEnv);
             string stagingKey = _runtimeConfig.ResolveApiKeyForEnvironment(AsparagusEnvironment.Staging);
             string prodKey = _runtimeConfig.ResolveApiKeyForEnvironment(AsparagusEnvironment.Production);
@@ -327,6 +343,14 @@ namespace Asparagus.Sdk.Samples
             GUILayout.BeginVertical(_cardStyle);
             GUILayout.Label("Config: " + _configSourceLabel, _labelStyle);
             GUILayout.Label("Resolved: " + resolvedEnv + " -> " + resolvedUrl, _mutedLabelStyle);
+            if (_runtimeConfig.EnvironmentMode == AsparagusEnvironmentMode.Automatic)
+            {
+                GUILayout.Label(
+                    "Auto Routing: Editor=" + _runtimeConfig.EditorEnvironment
+                    + ", Dev=" + _runtimeConfig.DevelopmentBuildEnvironment
+                    + ", Rel=" + _runtimeConfig.ReleaseBuildEnvironment,
+                    _mutedLabelStyle);
+            }
             GUILayout.Label("Staging Key: " + FormatMaskedKey(stagingKey) + " | Prod Key: " + FormatMaskedKey(prodKey), _mutedLabelStyle);
             GUILayout.Space(4f);
 
@@ -471,11 +495,73 @@ namespace Asparagus.Sdk.Samples
                 GUILayout.EndHorizontal();
             }
 
-            // Extra convenience controls in the Ads tab: Rewarded Ad pair, Banner Span toggle & GetAdPropensity()
+            // v1.4.0 stateful LevelHandle helpers in the Levels tab
+            if (_selectedCategory == EventCategory.Levels)
+            {
+                GUILayout.Space(6f);
+                GUILayout.Label("v1.4.0 Handle Helpers:", _mutedLabelStyle);
+                DrawGridRow(cols,
+                    "Handle: StartLevel", () =>
+                    {
+                        _activeLevelHandle = AsparagusSDK.StartLevel("level_" + _levelCounter, attemptNumber: 1, difficulty: 0.6);
+                        AppendLog("StartLevel(level_" + _levelCounter + ") handle opened.");
+                    }, true,
+                    "Handle: Level.Succeed()", () =>
+                    {
+                        bool ok = _activeLevelHandle.Succeed(score: 1500, trigger: AsparagusLevelSuccessTrigger.ObjectiveMet);
+                        AppendLog(ok
+                            ? "LevelHandle.Succeed() sent (level_" + _levelCounter + ")."
+                            : "LevelHandle.Succeed() ignored (not started or already closed).");
+                        if (ok)
+                        {
+                            _levelCounter++;
+                        }
+                    }, false,
+                    "Handle: Level.Fail()", () =>
+                    {
+                        bool ok = _activeLevelHandle.Fail(score: 250, trigger: AsparagusLevelFailTrigger.TimeExpired);
+                        AppendLog(ok
+                            ? "LevelHandle.Fail() sent (level_" + _levelCounter + ")."
+                            : "LevelHandle.Fail() ignored (not started or already closed).");
+                    }, false,
+                    null, null, false);
+            }
+
+            // Extra convenience controls in the Ads tab: v1.4.0 Handles, Rewarded Ad pair, Banner Span toggle & ShouldShowAd(0.5)
             if (_selectedCategory == EventCategory.Ads)
             {
                 GUILayout.Space(6f);
-                GUILayout.Label("Extra Ad Span & Inference Helpers:", _mutedLabelStyle);
+                GUILayout.Label("Extra Ad Span, Handle & Inference Helpers:", _mutedLabelStyle);
+                DrawGridRow(cols,
+                    "Handle: StartAd (Int)", () =>
+                    {
+                        _activeAdHandle = AsparagusSDK.StartAd(AsparagusAdType.Interstitial, placement: "level_end");
+                        AppendLog("StartAd(interstitial) id=" + _activeAdHandle.Id + ".");
+                    }, true,
+                    "Handle: Ad.Finish()", () =>
+                    {
+                        bool ok = _activeAdHandle.Finish(completed: true);
+                        _activeAdHandle.RecordRevenue(0.02, "USD", network: "demo_net", reason: "impression");
+                        AppendLog(ok
+                            ? "AdHandle.Finish(completed=true) + RecordRevenue(0.02 USD)."
+                            : "AdHandle.Finish() ignored (not started or already closed).");
+                    }, false,
+                    "Handle: ShowOffer", () =>
+                    {
+                        _activeOfferHandle = AsparagusSDK.ShowRewardedOffer(
+                            AsparagusOfferType.Coins,
+                            100,
+                            AsparagusOfferTrigger.LowCoinsBalance);
+                        AppendLog("ShowRewardedOffer(coins, 100) id=" + _activeOfferHandle.Id + ".");
+                    }, false,
+                    "Handle: Offer.Hide()", () =>
+                    {
+                        bool ok = _activeOfferHandle.Hide(AsparagusOfferHideReason.Accepted);
+                        AppendLog(ok
+                            ? "OfferHandle.Hide(Accepted) sent."
+                            : "OfferHandle.Hide() ignored (not shown or already hidden).");
+                    }, false);
+
                 DrawGridRow(cols,
                     "AdStarted (rewarded)", () =>
                     {
@@ -495,7 +581,11 @@ namespace Asparagus.Sdk.Samples
                         AsparagusSDK.SendEvent(_bannerSpanOpen ? "banner_shown" : "banner_hidden", _bannerData, CoreSpans.Banner);
                         AppendLog("Toggled CoreSpans.Banner -> " + (_bannerSpanOpen ? "OPEN" : "CLOSED") + ".");
                     }, false,
-                    "GetAdPropensity()", OnClickEvaluateAdPropensity, true);
+                    "ShouldShowAd(0.5)", () =>
+                    {
+                        bool show = AsparagusSDK.ShouldShowAd(0.5, out AdPropensityResult r);
+                        AppendLog("ShouldShowAd(0.5) -> " + show + " (Status=" + r.Status + ", Score=" + r.Score.ToString("F4") + ").");
+                    }, true);
             }
 
             // Rule 19 automatic SDK lifecycle events note (shown in All tab so all 58 contract events are accounted for)
@@ -524,6 +614,26 @@ namespace Asparagus.Sdk.Samples
             }
 
             GUILayout.BeginVertical(_cardStyle);
+            if (GUILayout.Button("Fluent Batch: SetAttributes(b => View + Level + Coins + HP)", _activeTabButtonStyle, GUILayout.MinHeight(40f)))
+            {
+                AsparagusStatusSnapshot before = AsparagusSDK.GetStatusSnapshot();
+                AsparagusSDK.SetAttributes(b => b
+                    .SetView(AsparagusView.Gameplay)
+                    .SetGameLevel(_levelCounter)
+                    .SetNoAds(false)
+                    .SetBalance("coins", 500)
+                    .SetPlayerHealth(95, 100));
+                AsparagusStatusSnapshot after = AsparagusSDK.GetStatusSnapshot();
+                AppendLog("Fluent SetAttributes batch (6 keys, 1 record): v" + before.CurrentStateVersion + " -> v" + after.CurrentStateVersion + ".");
+            }
+
+            if (GUILayout.Button("State.SetView(MainMenu)", _buttonStyle, GUILayout.MinHeight(38f)))
+            {
+                AsparagusSDK.State.SetView(AsparagusView.MainMenu);
+                AppendLog("AsparagusSDK.State.SetView(AsparagusView.MainMenu).");
+            }
+
+            GUILayout.Space(4f);
             DrawGridRow(cols,
                 "game_level = " + _levelCounter, () =>
                 {
@@ -603,6 +713,11 @@ namespace Asparagus.Sdk.Samples
                 + " | Collecting: " + s.IsCollecting
                 + " | StoppedByGame: " + s.IsTelemetryStoppedByGame
                 + " | Paused: " + s.IsPaused,
+                _mutedLabelStyle);
+            GUILayout.Label(
+                "HasSession: " + s.HasActiveSession
+                + " | HasBatchUrl: " + s.HasBatchEndpoint
+                + "\nDetail: " + (string.IsNullOrEmpty(s.LastStatusDetail) ? "<none>" : s.LastStatusDetail),
                 _mutedLabelStyle);
             GUILayout.Label(
                 "Env: " + s.ActiveEnvironment
@@ -1078,10 +1193,21 @@ namespace Asparagus.Sdk.Samples
             bool ok = AsparagusSDK.StartSessionFromConfig(
                 appVersion: NullIfEmpty(_appVersionOverride),
                 buildNumber: NullIfEmpty(_buildNumberOverride),
-                demo: _demoModeOverride);
+                demo: _demoModeOverride,
+                onCompleted: OnSessionStartCompleted);
             AppendLog(ok
                 ? "SessionStart dispatched via AsparagusConfig."
                 : "StartSession failed (configure API key via Tools -> Asparagus SDK -> Configuration or env var).");
+        }
+
+        private void OnSessionStartCompleted(SessionStartResult res)
+        {
+            AppendLog(
+                "SessionStart -> HTTP " + res.StatusCode
+                + " | Succeeded=" + res.Succeeded
+                + " | Collecting=" + res.IsCollecting
+                + " | Share=" + (string.IsNullOrEmpty(res.SettingsLabel) ? "<none>" : res.SettingsLabel)
+                + " | " + res.Message);
         }
 
         private void OnClickEvaluateAdPropensity()
