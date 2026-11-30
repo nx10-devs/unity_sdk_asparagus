@@ -48,7 +48,6 @@ namespace Asparagus.Sdk.Samples
 
         private Vector2 _scrollPos;
         private readonly List<string> _logLines = new List<string>(MaxLogLines);
-        private readonly Dictionary<string, Value> _popupData = new Dictionary<string, Value>(2, StringComparer.Ordinal);
         private readonly Dictionary<string, Value> _bannerData = new Dictionary<string, Value>(2, StringComparer.Ordinal);
 
         private void Awake()
@@ -310,10 +309,16 @@ namespace Asparagus.Sdk.Samples
             if (GUILayout.Button(_popupSpanOpen ? "Close CoreSpans.Popup" : "Open CoreSpans.Popup"))
             {
                 _popupSpanOpen = !_popupSpanOpen;
-                _popupData.Clear();
-                _popupData["popup_id"] = Value.FromText("daily_bonus");
-                AsparagusSDK.SendEvent(_popupSpanOpen ? "popup_opened" : "popup_closed", _popupData, CoreSpans.Popup);
-                AppendLog("Toggled CoreSpans.Popup -> " + (_popupSpanOpen ? "OPEN" : "CLOSED") + ".");
+                if (_popupSpanOpen)
+                {
+                    AsparagusSDK.SendCoreEvent.PopupShown("in_game_purchase", "demo_button");
+                    AppendLog("SendCoreEvent.PopupShown(in_game_purchase, demo_button).");
+                }
+                else
+                {
+                    AsparagusSDK.SendCoreEvent.PopupClosed("in_game_purchase", "demo_button");
+                    AppendLog("SendCoreEvent.PopupClosed(in_game_purchase, demo_button).");
+                }
             }
             if (GUILayout.Button(_bannerSpanOpen ? "Close CoreSpans.Banner" : "Open CoreSpans.Banner"))
             {

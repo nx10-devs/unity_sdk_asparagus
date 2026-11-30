@@ -64,6 +64,13 @@
           "expected": false,
           "meaning": "Which attempt this was.",
           "values": []
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What made the attempt a success.",
+          "values": ["objective_met", "time_survived"]
         }
       ]
     },
@@ -101,6 +108,13 @@
           "expected": false,
           "meaning": "Which attempt this was.",
           "values": []
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What made the attempt a failure.",
+          "values": ["time_expired", "player_died"]
         }
       ]
     },
@@ -137,6 +151,13 @@
           "type": "NUMBER",
           "expected": false,
           "meaning": "Which ad of the set this one is, counted from 1.",
+          "values": []
+        },
+        {
+          "key": "id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "An id that the ad's events share: its start, its finish and its revenue.",
           "values": []
         }
       ]
@@ -181,6 +202,13 @@
           "type": "FLAG",
           "expected": false,
           "meaning": "True when the ad was watched to its end.",
+          "values": []
+        },
+        {
+          "key": "id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "An id that the ad's events share: its start, its finish and its revenue.",
           "values": []
         }
       ]
@@ -232,6 +260,13 @@
             "ad_failed_to_display",
             "app_closed"
           ]
+        },
+        {
+          "key": "id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The id of the ad's start and of its finish.",
+          "values": []
         }
       ]
     },
@@ -247,10 +282,10 @@
           "type": "TEXT",
           "expected": true,
           "meaning": "The product's id.",
-          "values": []
+          "values": ["no_ads", "coins", "diamonds", "starter_pack"]
         },
         {
-          "key": "price",
+          "key": "amount",
           "type": "NUMBER",
           "expected": true,
           "meaning": "The price.",
@@ -261,7 +296,7 @@
           "type": "TEXT",
           "expected": true,
           "meaning": "The currency of the price.",
-          "values": []
+          "values": ["USD"]
         },
         {
           "key": "reason",
@@ -283,6 +318,20 @@
           "expected": false,
           "meaning": "The store's id for the purchase.",
           "values": []
+        },
+        {
+          "key": "id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The id of the purchase screen's opening and of its closing.",
+          "values": []
+        },
+        {
+          "key": "entry_point",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "How the player came to the purchase.",
+          "values": ["intrusive_popup", "unintrusive_popup", "permanent_shop"]
         }
       ]
     },
@@ -320,6 +369,20 @@
           "expected": false,
           "meaning": "The currency of the price.",
           "values": []
+        },
+        {
+          "key": "id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "An id that the screen's events share: its opening, its closing and the purchase.",
+          "values": []
+        },
+        {
+          "key": "entry_point",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "How the player came to the screen.",
+          "values": ["intrusive_popup", "unintrusive_popup", "permanent_shop"]
         }
       ]
     },
@@ -364,6 +427,20 @@
           "expected": false,
           "meaning": "Why the screen closed.",
           "values": []
+        },
+        {
+          "key": "id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "An id that the screen's events share: its opening, its closing and the purchase.",
+          "values": []
+        },
+        {
+          "key": "entry_point",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "How the player came to the screen.",
+          "values": ["intrusive_popup", "unintrusive_popup", "permanent_shop"]
         }
       ]
     },
@@ -468,6 +545,1060 @@
           "values": []
         }
       ]
+    },
+    {
+      "name": "app_quit",
+      "meaning": "The app quits.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": []
+    },
+    {
+      "name": "app_backgrounded",
+      "meaning": "The app goes to the background.",
+      "span": "backgrounded",
+      "role": "OPENS",
+      "carries_outcome": false,
+      "fields": []
+    },
+    {
+      "name": "app_foregrounded",
+      "meaning": "The app comes back from the background.",
+      "span": "backgrounded",
+      "role": "CLOSES",
+      "carries_outcome": false,
+      "fields": []
+    },
+    {
+      "name": "game_level_finished",
+      "meaning": "An attempt at a level ends, whatever its result.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "level",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The level's id.",
+          "values": []
+        },
+        {
+          "key": "attempt_number",
+          "type": "NUMBER",
+          "expected": false,
+          "meaning": "Which attempt this was.",
+          "values": []
+        },
+        {
+          "key": "score",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "The score.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "tutorial_step_started",
+      "meaning": "A step of a tutorial starts.",
+      "span": "tutorial_or_onboarding",
+      "role": "OPENS",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "step",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The step's name or its number, as a text.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "tutorial_step_finished",
+      "meaning": "A step of a tutorial ends.",
+      "span": "tutorial_or_onboarding",
+      "role": "CLOSES",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "step",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The step's name or its number, as a text.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "checkpoint_reached",
+      "meaning": "The player reaches a checkpoint.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The kind of checkpoint.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "player_level_increase",
+      "meaning": "The player's level rises.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "new_level",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "The player's level after the rise.",
+          "values": []
+        },
+        {
+          "key": "amount",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "How many levels the player gained.",
+          "values": []
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What made the level rise.",
+          "values": ["xp_reached"]
+        }
+      ]
+    },
+    {
+      "name": "player_xp_increased",
+      "meaning": "The player gains experience points.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "amount",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "How many points the player gained.",
+          "values": []
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What the points were gained for.",
+          "values": ["task_completed"]
+        }
+      ]
+    },
+    {
+      "name": "rewarded_offer_shown",
+      "meaning": "An offer of a rewarded ad is shown.",
+      "span": "rewarded_offer",
+      "role": "OPENS",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "An id that the offer's two events share.",
+          "values": []
+        },
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What the offer gives.",
+          "values": ["upgrade_speed", "coins", "diamonds"]
+        },
+        {
+          "key": "amount",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "How much of it the offer gives, such as 2.",
+          "values": []
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What made the game show the offer.",
+          "values": ["low_coins_balance", "revive_player"]
+        }
+      ]
+    },
+    {
+      "name": "rewarded_offer_hidden",
+      "meaning": "An offer of a rewarded ad is hidden.",
+      "span": "rewarded_offer",
+      "role": "CLOSES",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "An id that the offer's two events share.",
+          "values": []
+        },
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What the offer gives.",
+          "values": ["upgrade_speed", "coins", "diamonds"]
+        },
+        {
+          "key": "amount",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "How much of it the offer gives, such as 2.",
+          "values": []
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What made the game show the offer.",
+          "values": ["low_coins_balance", "revive_player"]
+        },
+        {
+          "key": "reason",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "Why the offer was hidden.",
+          "values": ["user_closed", "view_changed", "expired"]
+        }
+      ]
+    },
+    {
+      "name": "popup_shown",
+      "meaning": "A popup is shown.",
+      "span": "popup",
+      "role": "OPENS",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The kind of popup.",
+          "values": ["modifier", "in_game_purchase", "rewarded_ad"]
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What made the game show the popup.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "popup_accepted",
+      "meaning": "The player accepts a popup.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The kind of popup.",
+          "values": ["modifier", "in_game_purchase", "rewarded_ad"]
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What made the game show the popup.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "popup_closed",
+      "meaning": "A popup closes.",
+      "span": "popup",
+      "role": "CLOSES",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The kind of popup.",
+          "values": ["modifier", "in_game_purchase", "rewarded_ad"]
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What made the game show the popup.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "button_shown",
+      "meaning": "A button is shown.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The kind of button.",
+          "values": ["no_ads", "shop"]
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What made the game show the button.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "button_clicked",
+      "meaning": "The player presses a button.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The kind of button.",
+          "values": ["no_ads", "shop"]
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What made the game show the button.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "button_hidden",
+      "meaning": "A button is hidden.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The kind of button.",
+          "values": ["no_ads", "shop"]
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What made the game show the button.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "virtual_currency_gained",
+      "meaning": "The player gains some of a currency of the game.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "currency",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The game's currency.",
+          "values": ["coins", "diamonds"]
+        },
+        {
+          "key": "amount",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "How much was gained.",
+          "values": []
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What it was gained for.",
+          "values": ["level_win", "ad_reward", "loot_box", "sold_item"]
+        }
+      ]
+    },
+    {
+      "name": "virtual_currency_spent",
+      "meaning": "The player spends some of a currency of the game.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "currency",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The game's currency.",
+          "values": ["coins", "diamonds"]
+        },
+        {
+          "key": "amount",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "How much was spent.",
+          "values": []
+        },
+        {
+          "key": "purchase",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What it was spent on.",
+          "values": ["chicken_coop", "frier_upgrade", "sword_1"]
+        }
+      ]
+    },
+    {
+      "name": "gambling_wager_action",
+      "meaning": "The player changes a bet before a gambling round.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "game_type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The game.",
+          "values": ["slots", "roulette", "blackjack"]
+        },
+        {
+          "key": "currency",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The currency of the bet.",
+          "values": []
+        },
+        {
+          "key": "amount_delta",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "By how much the bet changed.",
+          "values": []
+        },
+        {
+          "key": "action_type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What the player did to the bet.",
+          "values": [
+            "increase",
+            "decrease",
+            "min",
+            "max",
+            "undo",
+            "clear",
+            "repeat"
+          ]
+        },
+        {
+          "key": "position",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "Where on the table the bet stands.",
+          "values": ["straight_17", "red", "black", "ante"]
+        }
+      ]
+    },
+    {
+      "name": "gambling_decision",
+      "meaning": "The player makes a decision in a gambling round.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "game_type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The game.",
+          "values": ["slots", "roulette", "blackjack"]
+        },
+        {
+          "key": "currency",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The currency of the amount.",
+          "values": []
+        },
+        {
+          "key": "amount",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "The amount that the decision puts at stake.",
+          "values": []
+        },
+        {
+          "key": "decision",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What the player decided.",
+          "values": [
+            "spin",
+            "hit",
+            "stand",
+            "double_down",
+            "split",
+            "fold",
+            "call",
+            "raise",
+            "sit_out"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "gambling_auto_toggled",
+      "meaning": "The player turns automatic play on or off.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "game_type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The game.",
+          "values": ["slots", "roulette", "blackjack"]
+        },
+        {
+          "key": "state",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "Whether automatic play is on after the change.",
+          "values": ["enabled", "disabled"]
+        }
+      ]
+    },
+    {
+      "name": "upgrade_gained",
+      "meaning": "The player gains an upgrade that lasts.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The upgrade.",
+          "values": ["speed"]
+        },
+        {
+          "key": "amount",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "How much of it was gained.",
+          "values": []
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "How it was gained.",
+          "values": [
+            "collected",
+            "spent_currency",
+            "in_app_purchase",
+            "ad_reward"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "upgrade_lost",
+      "meaning": "The player loses an upgrade that lasts.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The upgrade.",
+          "values": ["speed"]
+        },
+        {
+          "key": "amount",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "How much of it was lost.",
+          "values": []
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "Why it was lost.",
+          "values": ["level_failed"]
+        }
+      ]
+    },
+    {
+      "name": "temporary_modifier_gained",
+      "meaning": "A modifier that lasts a short time starts.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The modifier.",
+          "values": []
+        },
+        {
+          "key": "amount",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "The modifier's size.",
+          "values": []
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What started it.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "temporary_modifier_lost",
+      "meaning": "A modifier that lasts a short time ends.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The modifier.",
+          "values": []
+        },
+        {
+          "key": "amount",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "The modifier's size.",
+          "values": []
+        },
+        {
+          "key": "trigger",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What ended it.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "achievement_earned",
+      "meaning": "The player earns an achievement.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The achievement.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "cutscene_started",
+      "meaning": "A cutscene starts.",
+      "span": "cutscene",
+      "role": "OPENS",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "scene_id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The cutscene's id.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "cutscene_skipped",
+      "meaning": "The player skips a cutscene.",
+      "span": "cutscene",
+      "role": "CLOSES",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "scene_id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The cutscene's id.",
+          "values": []
+        },
+        {
+          "key": "time_elapsed_seconds",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "The seconds of the cutscene that had played.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "cutscene_finished",
+      "meaning": "A cutscene plays to its end.",
+      "span": "cutscene",
+      "role": "CLOSES",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "scene_id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The cutscene's id.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "npc_chat_started",
+      "meaning": "A chat with a character of the game starts.",
+      "span": "npc_chat",
+      "role": "OPENS",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "chat_id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The chat's id.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "npc_chat_progressed",
+      "meaning": "The player moves a chat on to its next line.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "chat_id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The chat's id.",
+          "values": []
+        },
+        {
+          "key": "reaction_time_ms",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "The milliseconds from when the player could move on to when the player did.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "npc_chat_finished",
+      "meaning": "A chat with a character of the game ends.",
+      "span": "npc_chat",
+      "role": "CLOSES",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "chat_id",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The chat's id.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "item_equipped",
+      "meaning": "The player equips an item.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "item",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The item.",
+          "values": ["sword_1", "axe_3"]
+        },
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "Where the item is worn or held.",
+          "values": ["right_hand"]
+        }
+      ]
+    },
+    {
+      "name": "fight_started",
+      "meaning": "A fight starts.",
+      "span": "fight",
+      "role": "OPENS",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The kind of fight.",
+          "values": []
+        },
+        {
+          "key": "number_of_opponents",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "How many opponents the fight has.",
+          "values": []
+        },
+        {
+          "key": "total_opponent_health",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "The health of all the opponents together, as the fight starts.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "fight_won",
+      "meaning": "The player wins a fight.",
+      "span": "fight",
+      "role": "CLOSES",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The kind of fight.",
+          "values": []
+        },
+        {
+          "key": "number_of_opponents",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "How many opponents the fight has.",
+          "values": []
+        },
+        {
+          "key": "player_health_lost",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "The health that the player lost in the fight.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "fight_lost",
+      "meaning": "The player loses a fight.",
+      "span": "fight",
+      "role": "CLOSES",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The kind of fight.",
+          "values": []
+        },
+        {
+          "key": "number_of_opponents",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "How many opponents the fight has.",
+          "values": []
+        },
+        {
+          "key": "total_opponent_health_remaining",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "The health that the opponents had left, together.",
+          "values": []
+        },
+        {
+          "key": "number_of_opponents_defeated",
+          "type": "NUMBER",
+          "expected": true,
+          "meaning": "How many opponents the player defeated.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "player_died",
+      "meaning": "The player's character dies.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": []
+    },
+    {
+      "name": "settings_opened",
+      "meaning": "The game's settings open.",
+      "span": "settings",
+      "role": "OPENS",
+      "carries_outcome": false,
+      "fields": []
+    },
+    {
+      "name": "settings_closed",
+      "meaning": "The game's settings close.",
+      "span": "settings",
+      "role": "CLOSES",
+      "carries_outcome": false,
+      "fields": []
+    },
+    {
+      "name": "settings_changed",
+      "meaning": "The player changes a setting.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The setting.",
+          "values": ["special_fx", "music"]
+        },
+        {
+          "key": "value",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The setting's new value.",
+          "values": ["on", "off"]
+        }
+      ]
+    },
+    {
+      "name": "hint_offered",
+      "meaning": "The game offers a hint.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The kind of hint.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "hint_accepted",
+      "meaning": "The player takes a hint.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The kind of hint.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "hint_rejected",
+      "meaning": "The player turns a hint down.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "The kind of hint.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "map_opened",
+      "meaning": "The game's map opens.",
+      "span": "map",
+      "role": "OPENS",
+      "carries_outcome": false,
+      "fields": []
+    },
+    {
+      "name": "map_closed",
+      "meaning": "The game's map closes.",
+      "span": "map",
+      "role": "CLOSES",
+      "carries_outcome": false,
+      "fields": []
+    },
+    {
+      "name": "gamplay_event",
+      "meaning": "Something else happens in the game that may be good or bad for the player.",
+      "span": null,
+      "role": "NONE",
+      "carries_outcome": false,
+      "fields": [
+        {
+          "key": "type",
+          "type": "TEXT",
+          "expected": true,
+          "meaning": "What happened.",
+          "values": ["hit_wall", "customer_angry"]
+        }
+      ]
     }
   ],
   "spans": [
@@ -530,6 +1661,30 @@
       "meaning": "One banner ad, from when it shows to when it is taken away: it can stay on the screen while the player plays, and while another ad shows.",
       "sent_as": ["banner", "ad_banner"],
       "sent_as_prefixes": []
+    },
+    {
+      "name": "cutscene",
+      "meaning": "One cutscene, from its start to its end or to when the player skips it.",
+      "sent_as": ["cutscene"],
+      "sent_as_prefixes": []
+    },
+    {
+      "name": "npc_chat",
+      "meaning": "One chat with a character of the game, from its start to its end.",
+      "sent_as": ["npc_chat"],
+      "sent_as_prefixes": []
+    },
+    {
+      "name": "fight",
+      "meaning": "One fight, from its start to when the player wins or loses it.",
+      "sent_as": ["fight"],
+      "sent_as_prefixes": []
+    },
+    {
+      "name": "map",
+      "meaning": "One visit to the game's map, from when it opens to when it closes.",
+      "sent_as": ["map"],
+      "sent_as_prefixes": []
     }
   ],
   "state_keys": [
@@ -559,6 +1714,215 @@
       "key": "nx10_screen_locked",
       "type": "FLAG",
       "meaning": "True while the device is locked, and false while it is not."
+    }
+  ],
+  "sdk_events": ["app_quit", "app_backgrounded", "app_foregrounded"],
+  "attributes": [
+    {
+      "key": "game_level",
+      "is_family": false,
+      "type": "TEXT",
+      "meaning": "The level the player is in.",
+      "values": []
+    },
+    {
+      "key": "tutorial_step",
+      "is_family": false,
+      "type": "TEXT",
+      "meaning": "The step of the tutorial the player is in.",
+      "values": []
+    },
+    {
+      "key": "player_level",
+      "is_family": false,
+      "type": "NUMBER",
+      "meaning": "The player's level.",
+      "values": []
+    },
+    {
+      "key": "player_xp",
+      "is_family": false,
+      "type": "NUMBER",
+      "meaning": "The player's experience points.",
+      "values": []
+    },
+    {
+      "key": "next_player_level_xp",
+      "is_family": false,
+      "type": "NUMBER",
+      "meaning": "The experience points at which the player's level rises next.",
+      "values": []
+    },
+    {
+      "key": "player_health",
+      "is_family": false,
+      "type": "NUMBER",
+      "meaning": "The player's health.",
+      "values": []
+    },
+    {
+      "key": "max_player_health",
+      "is_family": false,
+      "type": "NUMBER",
+      "meaning": "The most health the player can have.",
+      "values": []
+    },
+    {
+      "key": "player_stamina",
+      "is_family": false,
+      "type": "NUMBER",
+      "meaning": "The player's stamina.",
+      "values": []
+    },
+    {
+      "key": "max_player_stamina",
+      "is_family": false,
+      "type": "NUMBER",
+      "meaning": "The most stamina the player can have.",
+      "values": []
+    },
+    {
+      "key": "balance_",
+      "is_family": true,
+      "type": "NUMBER",
+      "meaning": "The player's balance of one currency of the game: the currency's name follows, as in balance_coins.",
+      "values": []
+    },
+    {
+      "key": "upgrade_",
+      "is_family": true,
+      "type": "NUMBER",
+      "meaning": "The level of one upgrade that lasts: the upgrade's name follows, as in upgrade_speed.",
+      "values": []
+    },
+    {
+      "key": "temporary_modifier_",
+      "is_family": true,
+      "type": "TEXT",
+      "meaning": "Whether one modifier that lasts a short time is on: the modifier's name follows, as in temporary_modifier_double_xp.",
+      "values": ["enabled", "disabled"]
+    },
+    {
+      "key": "equipped_weapon",
+      "is_family": false,
+      "type": "TEXT",
+      "meaning": "The weapon the player has equipped.",
+      "values": []
+    },
+    {
+      "key": "equipped_shield",
+      "is_family": false,
+      "type": "TEXT",
+      "meaning": "The shield the player has equipped.",
+      "values": []
+    },
+    {
+      "key": "equipped_armour",
+      "is_family": false,
+      "type": "TEXT",
+      "meaning": "The armour the player has equipped.",
+      "values": []
+    },
+    {
+      "key": "view",
+      "is_family": false,
+      "type": "TEXT",
+      "meaning": "The screen the player is on.",
+      "values": [
+        "main_menu",
+        "settings",
+        "level_results",
+        "gameplay",
+        "map",
+        "inventory",
+        "shop",
+        "interstitial_ad",
+        "rewarded_ad"
+      ]
+    },
+    {
+      "key": "location",
+      "is_family": false,
+      "type": "TEXT",
+      "meaning": "The place in the game's world where the player is.",
+      "values": ["farm", "blacksmiths", "city"]
+    },
+    {
+      "key": "setting_graphics_quality",
+      "is_family": false,
+      "type": "TEXT",
+      "meaning": "The graphics quality that is set.",
+      "values": ["high", "medium", "low"]
+    },
+    {
+      "key": "setting_music",
+      "is_family": false,
+      "type": "TEXT",
+      "meaning": "Whether the music is on.",
+      "values": ["on", "off"]
+    },
+    {
+      "key": "banner_ad_visible",
+      "is_family": false,
+      "type": "FLAG",
+      "meaning": "True while a banner ad shows.",
+      "values": []
+    },
+    {
+      "key": "interstitial_ad_rate_seconds",
+      "is_family": false,
+      "type": "NUMBER",
+      "meaning": "The seconds between two interstitial ads, as the game has them set.",
+      "values": []
+    },
+    {
+      "key": "no_ads",
+      "is_family": false,
+      "type": "FLAG",
+      "meaning": "True when the player has bought the removal of ads.",
+      "values": []
+    },
+    {
+      "key": "in_tutorial",
+      "is_family": false,
+      "type": "FLAG",
+      "meaning": "True while the player is in a tutorial.",
+      "values": []
+    },
+    {
+      "key": "wager_amount",
+      "is_family": false,
+      "type": "NUMBER",
+      "meaning": "The bet that is set, in a gambling game.",
+      "values": []
+    },
+    {
+      "key": "pot_size",
+      "is_family": false,
+      "type": "NUMBER",
+      "meaning": "The size of the pot, in a gambling game.",
+      "values": []
+    },
+    {
+      "key": "gambling_game_stage",
+      "is_family": false,
+      "type": "TEXT",
+      "meaning": "The stage of a gambling game's round.",
+      "values": ["flop", "river"]
+    },
+    {
+      "key": "total_active_save_slots",
+      "is_family": false,
+      "type": "NUMBER",
+      "meaning": "How many save slots are in use.",
+      "values": []
+    },
+    {
+      "key": "current_save_slot",
+      "is_family": false,
+      "type": "NUMBER",
+      "meaning": "The number of the save slot that is in use.",
+      "values": []
     }
   ],
   "outcome_converted": "Converted",

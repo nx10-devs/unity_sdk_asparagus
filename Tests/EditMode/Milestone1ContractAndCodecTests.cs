@@ -557,15 +557,19 @@ namespace Asparagus.Sdk.Tests
         [Test]
         public void ContractCatalogAndProtoEnumNames_AreCompleteAndConsistent()
         {
-            Assert.AreEqual(10, CoreSpans.All.Length);
+            Assert.AreEqual(14, CoreSpans.All.Length);
             Assert.AreEqual("banner", CoreSpans.Banner);
             Assert.GreaterOrEqual(Array.IndexOf(CoreSpans.All, CoreSpans.Banner), 0);
+            Assert.GreaterOrEqual(Array.IndexOf(CoreSpans.All, CoreSpans.Cutscene), 0);
+            Assert.GreaterOrEqual(Array.IndexOf(CoreSpans.All, CoreSpans.NpcChat), 0);
+            Assert.GreaterOrEqual(Array.IndexOf(CoreSpans.All, CoreSpans.Fight), 0);
+            Assert.GreaterOrEqual(Array.IndexOf(CoreSpans.All, CoreSpans.Map), 0);
             Assert.AreEqual("ad", CoreSpans.AdForType(null));
             Assert.AreEqual("ad", CoreSpans.AdForType(string.Empty));
             Assert.AreEqual("ad_rewarded", CoreSpans.AdForType("rewarded"));
             Assert.AreEqual("ad_banner", CoreSpans.AdForType("banner"));
 
-            Assert.AreEqual(11, CoreEventNames.All.Length);
+            Assert.AreEqual(58, CoreEventNames.All.Length);
             Assert.IsTrue(CoreEventNames.TryGetMetadata(CoreEventNames.GameLevelStarted, out CoreEventMetadata lvlStart));
             Assert.AreEqual(CoreEventRole.Opens, lvlStart.Role);
             Assert.AreEqual(CoreSpans.Level, lvlStart.DefaultSpan);

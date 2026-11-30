@@ -527,7 +527,12 @@ namespace Asparagus.Sdk.Tests
                 Assert.AreEqual(LifecycleKind.ClockStepped, resumedBatch.Lifecycle[0].Kind);
                 Assert.AreEqual(3L, resumedBatch.Lifecycle[0].ClockStepS);
                 Assert.AreEqual(LifecycleKind.Resumed, resumedBatch.Lifecycle[1].Kind);
-                Assert.AreEqual(1, resumedBatch.Carried.OpenSpans.Spans.Count);
+                Assert.AreEqual(2, resumedBatch.Carried.OpenSpans.Spans.Count, "level + backgrounded were open at window start");
+                Assert.AreEqual(1, resumedBatch.Events.Count);
+                Assert.AreEqual(CoreEventNames.AppForegrounded, resumedBatch.Events[0].Name);
+                Assert.AreEqual(CoreSpans.Backgrounded, resumedBatch.Events[0].SpanName);
+                Assert.AreEqual(SpanMarker.Close, resumedBatch.Events[0].SpanMarker);
+                Assert.AreEqual(2u, resumedBatch.Events[0].SpanNumber);
 
                 // Long pause (1805s > new_session_after_s = 1800s) -> starts fresh session-2 without carrying old spans/state!
                 rt.OnApplicationPause(true);
@@ -554,6 +559,11 @@ namespace Asparagus.Sdk.Tests
                 Assert.AreEqual(1UL, ses2Batch.Header.Sequence);
                 Assert.AreEqual(0, ses2Batch.Carried.OpenSpans.Spans.Count);
                 Assert.AreEqual(0, ses2Batch.Carried.State.Values.Count);
+                Assert.AreEqual(1, ses2Batch.Events.Count);
+                Assert.AreEqual(CoreEventNames.AppForegrounded, ses2Batch.Events[0].Name);
+                Assert.AreEqual(CoreSpans.Backgrounded, ses2Batch.Events[0].SpanName);
+                Assert.AreEqual(SpanMarker.Close, ses2Batch.Events[0].SpanMarker);
+                Assert.AreEqual(0u, ses2Batch.Events[0].SpanNumber);
             }
         }
 

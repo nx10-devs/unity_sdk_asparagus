@@ -173,6 +173,7 @@ namespace Asparagus.Sdk.Internal.Runtime
         private bool _hasTelemetryStopSessionUs;
         private long _telemetryStopSessionUs;
         private bool _isPaused;
+        private bool _pendingForegroundEventForNextSession;
         private bool _userTouchPaused;
 #if UNITY_5_3_OR_NEWER
         private bool _keyboardTouchPaused;
@@ -593,6 +594,7 @@ namespace Asparagus.Sdk.Internal.Runtime
                 }
 
                 _hasTelemetryStopSessionUs = false;
+                _pendingForegroundEventForNextSession = false;
                 FoldCompletedControlPlaneSession(persistToDisk: true);
                 _transport.StopSession();
             }
@@ -972,6 +974,7 @@ namespace Asparagus.Sdk.Internal.Runtime
                 if (paused)
                 {
                     _isPaused = true;
+                    _pendingForegroundEventForNextSession = false;
 
                     if (_motionCoordinator != null)
                     {
@@ -999,6 +1002,12 @@ namespace Asparagus.Sdk.Internal.Runtime
 
                         ApplyEffectiveTouchPaused();
                         _touchAggregator.CancelActiveTouches();
+
+                        // Rule 19: SDK automatically emits app_backgrounded (opens "backgrounded" span).
+                        if (_transport.IsCollectingEnabled && !_telemetryStoppedByGame)
+                        {
+                            RecordSdkLifecycleEvent(CoreEventNames.AppBackgrounded);
+                        }
 
                         _windowCoordinator.RecordLifecycle(new LifecycleRecord(unityUs, LifecycleKind.Paused));
                         if (_windowCoordinator.CloseCurrentWindow(CloseReason.Paused, out Batch pausedBatch))
@@ -1047,16 +1056,23 @@ namespace Asparagus.Sdk.Internal.Runtime
                                 && !string.IsNullOrEmpty(_lastControlPlaneBaseUrl)
                                 && !string.IsNullOrEmpty(_lastApiKey))
                             {
-                                StartSession(
+                                // Rule 19 & Rule 11: Old session leaves "backgrounded" open;
+                                // the new session emits app_foregrounded as an orphan close (span_number = 0).
+                                _pendingForegroundEventForNextSession = true;
+                                if (!StartSession(
                                     _lastControlPlaneBaseUrl,
                                     _lastApiKey,
                                     _lastSessionProperties,
                                     _lastAppVersion,
                                     _lastBuildNumber,
-                                    _lastDemo);
+                                    _lastDemo))
+                                {
+                                    _pendingForegroundEventForNextSession = false;
+                                }
                             }
                             else
                             {
+                                _pendingForegroundEventForNextSession = false;
                                 _transport.StopSession();
                             }
                         }
@@ -1087,6 +1103,12 @@ namespace Asparagus.Sdk.Internal.Runtime
                             }
 
                             _windowCoordinator.RecordLifecycle(new LifecycleRecord(unityUs, LifecycleKind.Resumed));
+
+                            // Rule 19: SDK automatically emits app_foregrounded (closes "backgrounded" span).
+                            if (_transport.IsCollectingEnabled && !_telemetryStoppedByGame)
+                            {
+                                RecordSdkLifecycleEvent(CoreEventNames.AppForegrounded);
+                            }
 
                             ApplyEffectiveTouchPaused();
 
@@ -1127,15 +1149,20 @@ namespace Asparagus.Sdk.Internal.Runtime
 
         public void OnApplicationQuit()
         {
-            Shutdown();
+            ShutdownInternal(emitAppQuitEvent: true);
         }
 
         public void Dispose()
         {
-            Shutdown();
+            ShutdownInternal(emitAppQuitEvent: false);
         }
 
         public void Shutdown()
+        {
+            ShutdownInternal(emitAppQuitEvent: false);
+        }
+
+        private void ShutdownInternal(bool emitAppQuitEvent)
         {
             try
             {
@@ -1145,12 +1172,19 @@ namespace Asparagus.Sdk.Internal.Runtime
                 }
 
                 _isShutdown = true;
+                _pendingForegroundEventForNextSession = false;
 
                 if (_windowCoordinator.IsSessionActive)
                 {
                     long unityUs = _clockSource.UnityTimeUs;
                     bool countInHistory = PrepareWindowBeforeTerminalClose(unityUs, allowPauseBufferedDrain: true);
                     StopCaptureSources();
+
+                    // Rule 19: SDK automatically emits app_quit on application quit (not programmatic Dispose/Shutdown).
+                    if (emitAppQuitEvent && _transport.IsCollectingEnabled && !_telemetryStoppedByGame)
+                    {
+                        RecordSdkLifecycleEvent(CoreEventNames.AppQuit);
+                    }
 
                     _windowCoordinator.RecordLifecycle(new LifecycleRecord(unityUs, LifecycleKind.Quitting));
                     if (_windowCoordinator.CloseCurrentWindow(CloseReason.Quit, out Batch quitBatch))
@@ -1474,6 +1508,7 @@ namespace Asparagus.Sdk.Internal.Runtime
 
                 if (!_transport.IsCollectingEnabled)
                 {
+                    _pendingForegroundEventForNextSession = false;
                     StopCaptureSources();
                     _windowCoordinator.EndSession();
                     return;
@@ -1510,10 +1545,33 @@ namespace Asparagus.Sdk.Internal.Runtime
                     roundTripMs,
                     _touchSource != null ? _touchSource.CurrentTouchMode : TouchMode.Unspecified);
                 SyncTouchAggregatorCaptureState();
+
+                bool emitForegrounded = _pendingForegroundEventForNextSession;
+                _pendingForegroundEventForNextSession = false;
+                if (emitForegrounded && !_isPaused && !_telemetryStoppedByGame)
+                {
+                    RecordSdkLifecycleEvent(CoreEventNames.AppForegrounded);
+                }
             }
             catch
             {
             }
+        }
+
+        private void RecordSdkLifecycleEvent(string sdkEventName)
+        {
+            if (string.IsNullOrEmpty(sdkEventName) || !_windowCoordinator.IsSessionActive)
+            {
+                return;
+            }
+
+            _windowCoordinator.RecordEvent(
+                sdkEventName,
+                null,
+                false,
+                null,
+                null,
+                _onBatchClosedAction);
         }
 
         private void HandleBatchClosed(Batch closedBatch)

@@ -620,7 +620,8 @@ namespace Asparagus.Sdk.Tests
             Assert.IsTrue(dec.Events[7].HasOutcome);
             Assert.AreEqual(Outcomes.UnConverted, dec.Events[7].Outcome);
             Assert.AreEqual(Value.FromText("coins_500"), dec.Events[7].Fields["product"]);
-            Assert.AreEqual(Value.FromNumber(4.99), dec.Events[7].Fields["price"]);
+            Assert.AreEqual(Value.FromNumber(4.99), dec.Events[7].Fields["amount"]);
+            Assert.IsFalse(dec.Events[7].Fields.ContainsKey("price"));
             Assert.AreEqual(Value.FromText("tx-99"), dec.Events[7].Fields["transaction_id"]);
 
             // 9 & 10. purchase_view opened / closed
