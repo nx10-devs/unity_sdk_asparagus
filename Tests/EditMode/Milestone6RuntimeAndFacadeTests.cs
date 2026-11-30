@@ -584,7 +584,8 @@ namespace Asparagus.Sdk.Tests
                 AsparagusSDK.SendEvent(null, null, null);
                 AsparagusSDK.SendOutcomeEvent(null, null, null, null);
                 AsparagusSDK.SendCoreEvent.LevelStarted(null);
-                AsparagusSDK.SetAttributes(null);
+                AsparagusSDK.SetAttributes((IReadOnlyDictionary<string, Value>)null);
+                AsparagusSDK.SetAttributes((Action<AsparagusAttributesBatchBuilder>)null);
                 AsparagusSDK.SetAttribute(null, Value.FromText(null));
                 AsparagusSDK.RemoveAttribute(null);
                 AsparagusSDK.ClearAttributes();

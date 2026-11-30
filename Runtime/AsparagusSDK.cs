@@ -29,8 +29,32 @@ namespace Asparagus.Sdk
             }
         }
 
+        private sealed class StaticStateSink : IStateSink
+        {
+            public void SetAttribute(string key, Value value)
+            {
+                AsparagusSDK.SetAttribute(key, value);
+            }
+
+            public void SetAttributes(IReadOnlyDictionary<string, Value> attributes)
+            {
+                AsparagusSDK.SetAttributes(attributes);
+            }
+
+            public void RemoveAttribute(string key)
+            {
+                AsparagusSDK.RemoveAttribute(key);
+            }
+
+            public void ClearAttributes()
+            {
+                AsparagusSDK.ClearAttributes();
+            }
+        }
+
         private static readonly object Sync = new object();
-        private static readonly CoreEventSender StaticCoreEventSender = new CoreEventSender(new StaticEventSink());
+        private static readonly CoreEventSender StaticCoreEventSender = new CoreEventSender(new StaticEventSink(), ReadActiveSteadyTimeUs);
+        private static readonly AsparagusStateApi StaticStateApi = new AsparagusStateApi(new StaticStateSink());
 
         private static AsparagusConfiguration _configuredOverride;
         private static AsparagusRuntime _runtime;
@@ -41,6 +65,43 @@ namespace Asparagus.Sdk
         public static CoreEventSender SendCoreEvent
         {
             get { return StaticCoreEventSender; }
+        }
+
+        public static AsparagusStateApi State
+        {
+            get { return StaticStateApi; }
+        }
+
+        public static AsparagusAdHandle StartBannerAd(string placement = null, string customId = null)
+        {
+            return StaticCoreEventSender.StartBannerAd(placement, customId);
+        }
+
+        public static AsparagusAdHandle StartAd(
+            AsparagusAdType type,
+            string placement = null,
+            int adsInSet = 1,
+            int adNumber = 1,
+            string groupId = null)
+        {
+            return StaticCoreEventSender.StartAd(type, placement, adsInSet, adNumber, groupId);
+        }
+
+        public static AsparagusOfferHandle ShowRewardedOffer(
+            AsparagusOfferType type,
+            double amount,
+            AsparagusOfferTrigger trigger,
+            string customId = null)
+        {
+            return StaticCoreEventSender.ShowRewardedOffer(type, amount, trigger, customId);
+        }
+
+        public static AsparagusLevelHandle StartLevel(
+            string level,
+            int? attemptNumber = null,
+            double? difficulty = null)
+        {
+            return StaticCoreEventSender.StartLevel(level, attemptNumber, difficulty);
         }
 
         public static void Configure(AsparagusConfiguration config)
@@ -330,6 +391,11 @@ namespace Asparagus.Sdk
             catch
             {
             }
+        }
+
+        public static void SetAttributes(Action<AsparagusAttributesBatchBuilder> configure)
+        {
+            StaticStateApi.Batch(configure);
         }
 
         public static void SetAttributes(IReadOnlyDictionary<string, Value> attributes)
@@ -729,6 +795,20 @@ namespace Asparagus.Sdk
             catch
             {
             }
+        }
+
+        private static long ReadActiveSteadyTimeUs()
+        {
+            AsparagusRuntime rt = GetRuntimeOrNull();
+            if (rt != null)
+            {
+                return rt.CurrentSteadyTimeUs;
+            }
+
+            double freq = System.Diagnostics.Stopwatch.Frequency;
+            return freq > 0.0
+                ? (long)((System.Diagnostics.Stopwatch.GetTimestamp() * 1000000.0) / freq)
+                : 0L;
         }
 
         private static AsparagusRuntime GetRuntimeOrNull()

@@ -40,7 +40,7 @@ namespace Asparagus.Sdk.Internal.Runtime
     /// native/Unity sensor capture, system state monitoring, batch windowing, background disk
     /// persistence, network transport, and lifecycle transitions.
     /// </summary>
-    public sealed class AsparagusRuntime : IEventSink, IDisposable
+    public sealed class AsparagusRuntime : IEventSink, IStateSink, IDisposable
     {
         private sealed class MotionDrainAdapter : IMotionSampleConsumer
         {
@@ -133,6 +133,7 @@ namespace Asparagus.Sdk.Internal.Runtime
         private readonly IHttpTransport _httpTransport;
         private readonly AsparagusTransportCoordinator _transport;
         private readonly CoreEventSender _coreEventSender;
+        private readonly AsparagusStateApi _stateApi;
 
         // Pre-cached delegates, adapters, and reusable drain buffers -> 0 bytes allocated per frame in Tick()
         private readonly Action<Batch> _onBatchClosedAction;
@@ -285,7 +286,8 @@ namespace Asparagus.Sdk.Internal.Runtime
                 _retryPolicy,
                 _diagnostics);
 
-            _coreEventSender = new CoreEventSender(this);
+            _coreEventSender = new CoreEventSender(this, () => _clockSource.SteadyTimeUs);
+            _stateApi = new AsparagusStateApi(this);
 
             _onBatchClosedAction = HandleBatchClosed;
             _recycleBatchAction = _windowCoordinator.RecycleBatch;
@@ -308,6 +310,58 @@ namespace Asparagus.Sdk.Internal.Runtime
         public CoreEventSender SendCoreEvent
         {
             get { return _coreEventSender; }
+        }
+
+        public AsparagusStateApi State
+        {
+            get { return _stateApi; }
+        }
+
+        public AsparagusAdHandle StartBannerAd(string placement = null, string customId = null)
+        {
+            return _coreEventSender.StartBannerAd(placement, customId);
+        }
+
+        public AsparagusAdHandle StartAd(
+            AsparagusAdType type,
+            string placement = null,
+            int adsInSet = 1,
+            int adNumber = 1,
+            string groupId = null)
+        {
+            return _coreEventSender.StartAd(type, placement, adsInSet, adNumber, groupId);
+        }
+
+        public AsparagusOfferHandle ShowRewardedOffer(
+            AsparagusOfferType type,
+            double amount,
+            AsparagusOfferTrigger trigger,
+            string customId = null)
+        {
+            return _coreEventSender.ShowRewardedOffer(type, amount, trigger, customId);
+        }
+
+        public AsparagusLevelHandle StartLevel(
+            string level,
+            int? attemptNumber = null,
+            double? difficulty = null)
+        {
+            return _coreEventSender.StartLevel(level, attemptNumber, difficulty);
+        }
+
+        public long CurrentSteadyTimeUs
+        {
+            get
+            {
+                try
+                {
+                    return _clockSource != null ? _clockSource.SteadyTimeUs : 0L;
+                }
+                catch
+                {
+                    return 0L;
+                }
+            }
         }
 
         public bool IsShutdown
@@ -910,6 +964,11 @@ namespace Asparagus.Sdk.Internal.Runtime
             catch
             {
             }
+        }
+
+        public void SetAttributes(Action<AsparagusAttributesBatchBuilder> configure)
+        {
+            _stateApi.Batch(configure);
         }
 
         public void SetAttributes(IReadOnlyDictionary<string, Value> attributes)

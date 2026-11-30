@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 
 namespace Asparagus.Sdk.Contracts
 {
@@ -21,13 +22,241 @@ namespace Asparagus.Sdk.Contracts
     /// </summary>
     public sealed class CoreEventSender
     {
+        private const int ClosedTokenRingSize = 128;
+
         private readonly IEventSink _sink;
+        private readonly Func<long> _steadyTimeUsProvider;
         private readonly object _scratchLock = new object();
         private readonly Dictionary<string, Value> _scratch = new Dictionary<string, Value>(10, StringComparer.Ordinal);
+        private readonly object _handleLock = new object();
+        private readonly uint[] _closedHandleTokens = new uint[ClosedTokenRingSize];
+        private uint _nextHandleToken = 1u;
+        private int _closedHandleCursor;
 
-        public CoreEventSender(IEventSink sink)
+        public CoreEventSender(IEventSink sink, Func<long> steadyTimeUsProvider = null)
         {
             _sink = sink;
+            _steadyTimeUsProvider = steadyTimeUsProvider;
+        }
+
+        public AsparagusAdHandle StartBannerAd(string placement = null, string customId = null)
+        {
+            if (_sink == null) return default;
+
+            try
+            {
+                string id = string.IsNullOrWhiteSpace(customId)
+                    ? Guid.NewGuid().ToString("N")
+                    : customId.Trim();
+                uint token = IssueHandleToken();
+
+                AdStarted(
+                    type: AsparagusAdType.Banner.Value,
+                    placement: placement,
+                    adsInSet: null,
+                    adNumber: null,
+                    id: id);
+
+                return new AsparagusAdHandle(
+                    this,
+                    token,
+                    id,
+                    AsparagusAdType.Banner,
+                    placement,
+                    isBanner: true,
+                    adsInSet: null,
+                    adNumber: null);
+            }
+            catch
+            {
+                return default;
+            }
+        }
+
+        public AsparagusAdHandle StartAd(
+            AsparagusAdType type,
+            string placement = null,
+            int adsInSet = 1,
+            int adNumber = 1,
+            string groupId = null)
+        {
+            if (_sink == null || !type.IsValid) return default;
+
+            try
+            {
+                if (type == AsparagusAdType.Banner)
+                {
+                    return StartBannerAd(placement, groupId);
+                }
+
+                int sanitizedSet = adsInSet < 1 ? 1 : adsInSet;
+                int sanitizedNum = adNumber < 1 ? 1 : adNumber;
+                string id = string.IsNullOrWhiteSpace(groupId)
+                    ? Guid.NewGuid().ToString("N")
+                    : groupId.Trim();
+                uint token = IssueHandleToken();
+
+                AdStarted(
+                    type: type.Value,
+                    placement: placement,
+                    adsInSet: sanitizedSet,
+                    adNumber: sanitizedNum,
+                    id: id);
+
+                return new AsparagusAdHandle(
+                    this,
+                    token,
+                    id,
+                    type,
+                    placement,
+                    isBanner: false,
+                    adsInSet: sanitizedSet,
+                    adNumber: sanitizedNum);
+            }
+            catch
+            {
+                return default;
+            }
+        }
+
+        public AsparagusOfferHandle ShowRewardedOffer(
+            AsparagusOfferType type,
+            double amount,
+            AsparagusOfferTrigger trigger,
+            string customId = null)
+        {
+            if (_sink == null || !type.IsValid || !trigger.IsValid) return default;
+
+            try
+            {
+                string id = string.IsNullOrWhiteSpace(customId)
+                    ? Guid.NewGuid().ToString("N")
+                    : customId.Trim();
+                uint token = IssueHandleToken();
+
+                RewardedOfferShown(id, type.Value, amount, trigger.Value);
+
+                return new AsparagusOfferHandle(
+                    this,
+                    token,
+                    id,
+                    type,
+                    amount,
+                    trigger);
+            }
+            catch
+            {
+                return default;
+            }
+        }
+
+        public AsparagusLevelHandle StartLevel(
+            string level,
+            int? attemptNumber = null,
+            double? difficulty = null)
+        {
+            if (_sink == null || string.IsNullOrEmpty(level)) return default;
+
+            try
+            {
+                long startSteadyUs = ReadSteadyTimeUs();
+                uint token = IssueHandleToken();
+
+                LevelStarted(level, attemptNumber, difficulty);
+
+                return new AsparagusLevelHandle(
+                    this,
+                    token,
+                    startSteadyUs,
+                    level,
+                    attemptNumber,
+                    difficulty);
+            }
+            catch
+            {
+                return default;
+            }
+        }
+
+        internal uint IssueHandleToken()
+        {
+            lock (_handleLock)
+            {
+                uint token = _nextHandleToken++;
+                if (token == 0u)
+                {
+                    token = _nextHandleToken++;
+                }
+                return token;
+            }
+        }
+
+        internal bool IsHandleTokenClosed(uint token)
+        {
+            if (token == 0u)
+            {
+                return true;
+            }
+
+            lock (_handleLock)
+            {
+                for (int i = 0; i < ClosedTokenRingSize; i++)
+                {
+                    if (_closedHandleTokens[i] == token)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
+        internal bool TryConsumeHandleToken(uint token)
+        {
+            if (token == 0u)
+            {
+                return false;
+            }
+
+            lock (_handleLock)
+            {
+                for (int i = 0; i < ClosedTokenRingSize; i++)
+                {
+                    if (_closedHandleTokens[i] == token)
+                    {
+                        return false;
+                    }
+                }
+
+                _closedHandleTokens[_closedHandleCursor] = token;
+                _closedHandleCursor = (_closedHandleCursor + 1) & (ClosedTokenRingSize - 1);
+                return true;
+            }
+        }
+
+        internal long ReadSteadyTimeUs()
+        {
+            if (_steadyTimeUsProvider != null)
+            {
+                try
+                {
+                    return _steadyTimeUsProvider();
+                }
+                catch
+                {
+                }
+            }
+
+            double freq = Stopwatch.Frequency;
+            return freq > 0.0
+                ? (long)((Stopwatch.GetTimestamp() * 1000000.0) / freq)
+                : 0L;
+        }
+
+        internal double ComputeElapsedSeconds(long startSteadyUs)
+        {
+            long deltaUs = ReadSteadyTimeUs() - startSteadyUs;
+            return deltaUs > 0L ? (deltaUs / 1000000.0) : 0.0;
         }
 
         public void LevelStarted(
