@@ -14,7 +14,7 @@ namespace Asparagus.Sdk
     /// </summary>
     public static class AsparagusSDK
     {
-        public static readonly SdkVersion SdkVersion = new SdkVersion(1, 2, 1);
+        public static readonly SdkVersion SdkVersion = new SdkVersion(1, 3, 0);
 
         private sealed class StaticEventSink : IEventSink
         {
@@ -512,6 +512,32 @@ namespace Asparagus.Sdk
             }
             catch
             {
+            }
+        }
+
+        public static AdPropensityResult GetAdPropensity()
+        {
+            try
+            {
+                AsparagusRuntime rt = GetRuntimeOrNull();
+                return rt != null ? rt.GetAdPropensity() : AdPropensityResult.NotPermitted();
+            }
+            catch
+            {
+                return AdPropensityResult.NotPermitted();
+            }
+        }
+
+        public static AdPropensityFeatures GetAdPropensityFeatures()
+        {
+            try
+            {
+                AsparagusRuntime rt = GetRuntimeOrNull();
+                return rt != null ? rt.GetAdPropensityFeatures() : default;
+            }
+            catch
+            {
+                return default;
             }
         }
 

@@ -721,6 +721,13 @@ namespace Asparagus.Sdk.Internal.Encoding
                         if (settingsLabel != null) target.SettingsLabel = settingsLabel;
                         break;
 
+                    case "endpoints":
+                        if (!reader.TryConsumeNull())
+                        {
+                            if (!TryReadEndpoints(ref reader, target.Endpoints)) return false;
+                        }
+                        break;
+
                     default:
                         if (!reader.TrySkipValue(1)) return false;
                         break;
@@ -924,6 +931,108 @@ namespace Asparagus.Sdk.Internal.Encoding
                     case "magnetometerHoldTolerance":
                         if (!TryReadOptionalUInt32(ref reader, out bool hasMagHt, out uint magHt)) return false;
                         if (hasMagHt) settings.MagnetometerHoldTolerance = magHt;
+                        break;
+
+                    case "inference_ad_propensity":
+                    case "inferenceAdPropensity":
+                        if (!TryReadOptionalBool(ref reader, out bool hasInfAd, out bool infAd)) return false;
+                        if (hasInfAd) settings.InferenceAdPropensity = infAd;
+                        break;
+
+                    default:
+                        if (!reader.TrySkipValue(2)) return false;
+                        break;
+                }
+
+                reader.SkipWhitespace();
+                if (reader.TryConsumeChar(','))
+                {
+                    continue;
+                }
+
+                return reader.TryConsumeChar('}');
+            }
+        }
+
+        private static bool TryReadEndpoints(ref JsonReader reader, List<NamedEndpoint> endpoints)
+        {
+            if (!reader.TryConsumeChar('['))
+            {
+                return false;
+            }
+
+            reader.SkipWhitespace();
+            if (reader.TryConsumeChar(']'))
+            {
+                return true;
+            }
+
+            while (true)
+            {
+                reader.SkipWhitespace();
+                if (!reader.TryConsumeNull())
+                {
+                    NamedEndpoint ep = new NamedEndpoint();
+                    if (!TryReadNamedEndpoint(ref reader, ep))
+                    {
+                        return false;
+                    }
+                    endpoints.Add(ep);
+                }
+
+                reader.SkipWhitespace();
+                if (reader.TryConsumeChar(','))
+                {
+                    continue;
+                }
+
+                return reader.TryConsumeChar(']');
+            }
+        }
+
+        private static bool TryReadNamedEndpoint(ref JsonReader reader, NamedEndpoint endpoint)
+        {
+            if (!reader.TryConsumeChar('{'))
+            {
+                return false;
+            }
+
+            reader.SkipWhitespace();
+            if (reader.TryConsumeChar('}'))
+            {
+                return true;
+            }
+
+            while (true)
+            {
+                reader.SkipWhitespace();
+                if (!reader.TryReadString(out string key))
+                {
+                    return false;
+                }
+
+                reader.SkipWhitespace();
+                if (!reader.TryConsumeChar(':'))
+                {
+                    return false;
+                }
+
+                reader.SkipWhitespace();
+                switch (key)
+                {
+                    case "name":
+                        if (!TryReadNullableString(ref reader, out string name)) return false;
+                        if (name != null) endpoint.Name = name;
+                        break;
+
+                    case "version":
+                        if (!TryReadNullableString(ref reader, out string version)) return false;
+                        if (version != null) endpoint.Version = version;
+                        break;
+
+                    case "url":
+                        if (!TryReadNullableString(ref reader, out string url)) return false;
+                        if (url != null) endpoint.Url = url;
                         break;
 
                     default:

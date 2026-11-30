@@ -1,3 +1,5 @@
 <linker>
     <assembly fullname="Asparagus.Sdk" preserve="all"/>
+    <assembly fullname="Unity.InferenceEngine" ignoreIfMissing="1" preserve="all"/>
+    <assembly fullname="Unity.Sentis" ignoreIfMissing="1" preserve="all"/>
 </linker>

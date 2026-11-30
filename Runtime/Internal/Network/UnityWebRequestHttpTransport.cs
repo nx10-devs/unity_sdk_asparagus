@@ -38,16 +38,24 @@ namespace Asparagus.Sdk.Internal.Network
             UnityWebRequest request = null;
             try
             {
-                byte[] payload = PrepareBody(spec.Body, spec.BodyLength);
-                request = new UnityWebRequest(spec.Url, UnityWebRequest.kHttpVerbPOST);
-                if (payload.Length > 0)
+                string verb = string.IsNullOrEmpty(spec.Method)
+                    ? UnityWebRequest.kHttpVerbPOST
+                    : spec.Method;
+                bool isGet = string.Equals(verb, UnityWebRequest.kHttpVerbGET, StringComparison.OrdinalIgnoreCase);
+
+                request = new UnityWebRequest(spec.Url, verb);
+                if (!isGet)
                 {
-                    UploadHandlerRaw uploadHandler = new UploadHandlerRaw(payload);
-                    if (!string.IsNullOrEmpty(spec.ContentType))
+                    byte[] payload = PrepareBody(spec.Body, spec.BodyLength);
+                    if (payload.Length > 0)
                     {
-                        uploadHandler.contentType = spec.ContentType;
+                        UploadHandlerRaw uploadHandler = new UploadHandlerRaw(payload);
+                        if (!string.IsNullOrEmpty(spec.ContentType))
+                        {
+                            uploadHandler.contentType = spec.ContentType;
+                        }
+                        request.uploadHandler = uploadHandler;
                     }
-                    request.uploadHandler = uploadHandler;
                 }
                 request.downloadHandler = new DownloadHandlerBuffer();
                 request.timeout = spec.TimeoutSeconds;

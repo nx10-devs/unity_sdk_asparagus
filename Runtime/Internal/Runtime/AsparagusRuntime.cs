@@ -5,6 +5,7 @@ using System.IO.Compression;
 using Asparagus.Sdk.Contracts;
 using Asparagus.Sdk.Internal.Capture;
 using Asparagus.Sdk.Internal.Encoding;
+using Asparagus.Sdk.Internal.Inference;
 using Asparagus.Sdk.Internal.Network;
 using Asparagus.Sdk.Internal.Pipeline;
 using Asparagus.Sdk.Internal.Storage;
@@ -15,7 +16,7 @@ namespace Asparagus.Sdk.Internal.Runtime
 {
     public sealed class AsparagusRuntimeOptions
     {
-        public SdkVersion SdkVersion = new SdkVersion(1, 2, 1);
+        public SdkVersion SdkVersion = new SdkVersion(1, 3, 0);
         public string StorageBaseDirectory;
         public IClockSource ClockSource;
         public IHttpTransport HttpTransport;
@@ -29,6 +30,7 @@ namespace Asparagus.Sdk.Internal.Runtime
         public bool? IsEditorOrDevelopmentBuildOverride;
         public bool RunWorkerSynchronouslyForTests;
         public bool AutoLoadDiskQueueOnStart = true;
+        public IAdPropensityModelRunner ModelRunner;
     }
 
     /// <summary>
@@ -120,6 +122,10 @@ namespace Asparagus.Sdk.Internal.Runtime
         private readonly IDeviceMetadataProvider _deviceMetadataProvider;
         private readonly DiskBatchQueue _diskQueue;
         private readonly CollectionHistoryStore _historyStore;
+        private readonly AdPropensityFeatureStore _featureStore;
+        private readonly AdPropensityModelCache _modelCache;
+        private readonly IAdPropensityModelRunner _modelRunner;
+        private readonly RetryBackoffPolicy _retryPolicy;
         private readonly BatchWindowCoordinator _windowCoordinator;
         private readonly AsparagusWorker _worker;
         private readonly IHttpTransport _httpTransport;
@@ -160,14 +166,28 @@ namespace Asparagus.Sdk.Internal.Runtime
         private string _lastBuildNumber;
         private bool _lastDemo;
 
-        // Environment-scoped CollectionHistory accounting (asparagus-contract-v7, Decisions 160-161)
+        // Environment-scoped CollectionHistory & Decision 209 ModelFeature accounting
         private EnvironmentHistoryBaseline _stagingHistory;
         private EnvironmentHistoryBaseline _productionHistory;
+        private bool _stagingFeaturesLoadedFromWorker;
+        private bool _productionFeaturesLoadedFromWorker;
+        private readonly AdPropensityFeatureSnapshot _stagingFeatures = new AdPropensityFeatureSnapshot();
+        private readonly AdPropensityFeatureSnapshot _productionFeatures = new AdPropensityFeatureSnapshot();
         private AsparagusEnvironment _pendingControlPlaneEnvironment = AsparagusEnvironment.Staging;
         private AsparagusEnvironment _activeControlPlaneEnvironment = AsparagusEnvironment.Staging;
         private bool _hasActiveControlPlaneSession;
         private long _currentSessionCollectedUs;
         private CollectionHistory _activeSessionSentHistory;
+
+        // Ad propensity inference & advance .sentis model lifecycle (Decision 189)
+        private bool _isAdPropensityPermitted;
+        private uint _modelGeneration;
+        private string _targetModelUrl = string.Empty;
+        private bool _modelCacheCheckInFlight;
+        private bool _modelDownloadInFlight;
+        private bool _modelBackendMissing;
+        private int _modelFetchRetryAttempt;
+        private long _nextModelFetchRetrySteadyMs;
 
         private bool _telemetryStoppedByGame;
         private bool _hasTelemetryStopSessionUs;
@@ -226,6 +246,10 @@ namespace Asparagus.Sdk.Internal.Runtime
             string storageRoot = ResolveStorageDirectory(opt.StorageBaseDirectory);
             _diskQueue = new DiskBatchQueue(storageRoot);
             _historyStore = new CollectionHistoryStore(storageRoot);
+            _featureStore = new AdPropensityFeatureStore(storageRoot);
+            _modelCache = new AdPropensityModelCache(storageRoot);
+            _modelRunner = opt.ModelRunner ?? new SentisAdPropensityModelRunner();
+            _retryPolicy = opt.RetryPolicy ?? new RetryBackoffPolicy();
             _windowCoordinator = new BatchWindowCoordinator(
                 _clockSource,
                 _sessionClock,
@@ -239,14 +263,19 @@ namespace Asparagus.Sdk.Internal.Runtime
                 _motionCoordinator,
                 _diskQueue);
 
-            _worker = new AsparagusWorker(_diskQueue, opt.RunWorkerSynchronouslyForTests, _historyStore);
+            _worker = new AsparagusWorker(
+                _diskQueue,
+                opt.RunWorkerSynchronouslyForTests,
+                _historyStore,
+                _featureStore,
+                _modelCache);
             _httpTransport = opt.HttpTransport ?? new UnityWebRequestHttpTransport();
             _transport = new AsparagusTransportCoordinator(
                 _httpTransport,
                 _worker,
                 _sessionClock,
                 _clockSource,
-                opt.RetryPolicy,
+                _retryPolicy,
                 _diagnostics);
 
             _coreEventSender = new CoreEventSender(this);
@@ -595,6 +624,7 @@ namespace Asparagus.Sdk.Internal.Runtime
 
                 _hasTelemetryStopSessionUs = false;
                 _pendingForegroundEventForNextSession = false;
+                ResetAdPropensitySessionState();
                 FoldCompletedControlPlaneSession(persistToDisk: true);
                 _transport.StopSession();
             }
@@ -712,7 +742,17 @@ namespace Asparagus.Sdk.Internal.Runtime
         {
             try
             {
-                if (!CanRecordGameData() || string.IsNullOrEmpty(eventName))
+                if (_isShutdown || string.IsNullOrEmpty(eventName))
+                {
+                    return;
+                }
+
+                if (_hasActiveControlPlaneSession)
+                {
+                    RecordGameEventForAdPropensity(eventName, eventData);
+                }
+
+                if (!CanRecordGameData())
                 {
                     return;
                 }
@@ -728,7 +768,17 @@ namespace Asparagus.Sdk.Internal.Runtime
         {
             try
             {
-                if (!CanRecordGameData() || string.IsNullOrEmpty(eventName))
+                if (_isShutdown || string.IsNullOrEmpty(eventName))
+                {
+                    return;
+                }
+
+                if (_hasActiveControlPlaneSession)
+                {
+                    RecordGameEventForAdPropensity(eventName, eventData);
+                }
+
+                if (!CanRecordGameData())
                 {
                     return;
                 }
@@ -952,7 +1002,9 @@ namespace Asparagus.Sdk.Internal.Runtime
                     _windowCoordinator.Tick(_onBatchClosedAction);
                 }
 
-                _transport.Tick(_clockSource.SteadyTimeUs / 1000L);
+                long nowSteadyMs = _clockSource.SteadyTimeUs / 1000L;
+                PumpAdPropensityModelLifecycle(nowSteadyMs);
+                _transport.Tick(nowSteadyMs);
             }
             catch
             {
@@ -1200,10 +1252,12 @@ namespace Asparagus.Sdk.Internal.Runtime
                 }
 
                 _hasTelemetryStopSessionUs = false;
+                ResetAdPropensitySessionState();
                 FoldCompletedControlPlaneSession(persistToDisk: true);
                 _transport.StopSession();
                 _worker.Shutdown(250);
                 _worker.DrainRecycledBatches(_recycleBatchAction);
+                try { _modelRunner.Dispose(); } catch { }
                 _httpTransport.Dispose();
             }
             catch
@@ -1373,6 +1427,57 @@ namespace Asparagus.Sdk.Internal.Runtime
             }
         }
 
+        public AdPropensityResult GetAdPropensity()
+        {
+            try
+            {
+                if (_isShutdown || !_isAdPropensityPermitted)
+                {
+                    return AdPropensityResult.NotPermitted();
+                }
+
+                if (string.IsNullOrEmpty(_targetModelUrl)
+                    || _modelRunner == null
+                    || !_modelRunner.IsModelLoaded
+                    || !string.Equals(_modelRunner.LoadedModelUrl, _targetModelUrl, StringComparison.Ordinal))
+                {
+                    return AdPropensityResult.NotYetDownloaded();
+                }
+
+                AdPropensityFeatures features = GetAdPropensityFeatures();
+                if (_modelRunner.TryEvaluate(in features, out double score, out string evalErr))
+                {
+                    return AdPropensityResult.FromScore(score);
+                }
+
+                _diagnostics.RecordWarning(
+                    "ad_propensity_eval_failed",
+                    evalErr ?? "Ad propensity model evaluation failed.",
+                    _clockSource.UnityTimeUs);
+                return AdPropensityResult.NotYetDownloaded();
+            }
+            catch
+            {
+                return _isAdPropensityPermitted
+                    ? AdPropensityResult.NotYetDownloaded()
+                    : AdPropensityResult.NotPermitted();
+            }
+        }
+
+        public AdPropensityFeatures GetAdPropensityFeatures()
+        {
+            try
+            {
+                AsparagusEnvironment env = ResolveDisplayEnvironment();
+                EnsureModelFeaturesLoaded(env);
+                return GetFeaturesSnapshot(env).ComputeFeatures();
+            }
+            catch
+            {
+                return default;
+            }
+        }
+
         public AsparagusStatusSnapshot GetStatusSnapshot()
         {
             try
@@ -1404,6 +1509,25 @@ namespace Asparagus.Sdk.Internal.Runtime
                         ? string.Empty
                         : AsparagusEndpoints.GetControlPlaneBaseUrl(activeEnv);
                     displayHistory = GetHistoryForEnvironmentNextStart(activeEnv);
+                }
+
+                EnsureModelFeaturesLoaded(activeEnv);
+                AdPropensityFeatures features = GetFeaturesSnapshot(activeEnv).ComputeFeatures();
+                AdPropensityStatus adStatus;
+                if (!_isAdPropensityPermitted)
+                {
+                    adStatus = AdPropensityStatus.NotPermitted;
+                }
+                else if (!string.IsNullOrEmpty(_targetModelUrl)
+                    && _modelRunner != null
+                    && _modelRunner.IsModelLoaded
+                    && string.Equals(_modelRunner.LoadedModelUrl, _targetModelUrl, StringComparison.Ordinal))
+                {
+                    adStatus = AdPropensityStatus.Ready;
+                }
+                else
+                {
+                    adStatus = AdPropensityStatus.NotYetDownloaded;
                 }
 
                 return new AsparagusStatusSnapshot(
@@ -1439,7 +1563,15 @@ namespace Asparagus.Sdk.Internal.Runtime
                     historyLongestSessionSecondsBefore: displayHistory.LongestSessionSecondsBefore,
                     activeEnvironment: activeEnv,
                     controlPlaneBaseUrl: controlPlaneUrl,
-                    sessionTouchSamples: _touchAggregator.SessionTouchSampleCount);
+                    sessionTouchSamples: _touchAggregator.SessionTouchSampleCount,
+                    adPropensityStatus: adStatus,
+                    interstitialAdCount: features.InterstitialAdCount,
+                    interstitialQuitCount: features.InterstitialQuitCount,
+                    completedSessionCount: features.CompletedSessionCount,
+                    hasMedianActiveSeconds: features.HasMedianActiveSeconds,
+                    medianActiveSeconds: features.HistoricalMedianActiveSeconds,
+                    hasMedianEventAddPerMinute: features.HasMedianEventAddPerMinute,
+                    medianEventAddPerMinute: features.HistoricalMedianEventAddPerMinute);
             }
             catch
             {
@@ -1492,6 +1624,7 @@ namespace Asparagus.Sdk.Internal.Runtime
                         : _pendingControlPlaneEnvironment;
 
                     EnsureHistoryBaselineLoaded(sessionEnv);
+                    EnsureModelFeaturesLoaded(sessionEnv);
                     FoldCompletedControlPlaneSession(persistToDisk: true);
                     EnvironmentHistoryBaseline baseline = GetHistoryBaseline(sessionEnv);
                     _activeControlPlaneEnvironment = sessionEnv;
@@ -1504,7 +1637,19 @@ namespace Asparagus.Sdk.Internal.Runtime
                     _worker.EnqueueSaveHistory(
                         _activeControlPlaneEnvironment,
                         ComputeNextLaunchHistory(_activeControlPlaneEnvironment));
+
+                    // Decision 209: mark running session active in persistent model feature store from session 1 on
+                    // (even when inference_ad_propensity is false or batch_endpoint is empty).
+                    AdPropensityFeatureSnapshot featSnap = GetFeaturesSnapshot(sessionEnv);
+                    featSnap.HasUnfinishedSession = true;
+                    featSnap.RunningCollectedSeconds = 0UL;
+                    featSnap.RunningGameEventCount = 0UL;
+                    _worker.EnqueueSaveModelFeatures(sessionEnv, featSnap);
                 }
+
+                // Decision 189: configure ad propensity permission and trigger advance .sentis fetch/cache check
+                // BEFORE checking IsCollectingEnabled (inference may be enabled even without batch collection).
+                ConfigureAdPropensityForSession(response);
 
                 if (!_transport.IsCollectingEnabled)
                 {
@@ -1597,6 +1742,11 @@ namespace Asparagus.Sdk.Internal.Runtime
                         _worker.EnqueueSaveHistory(
                             _activeControlPlaneEnvironment,
                             ComputeNextLaunchHistory(_activeControlPlaneEnvironment));
+
+                        EnsureModelFeaturesLoaded(_activeControlPlaneEnvironment);
+                        AdPropensityFeatureSnapshot featSnap = GetFeaturesSnapshot(_activeControlPlaneEnvironment);
+                        featSnap.RunningCollectedSeconds = (ulong)(_currentSessionCollectedUs / 1000000L);
+                        _worker.EnqueueSaveModelFeatures(_activeControlPlaneEnvironment, featSnap);
                     }
                 }
 
@@ -1763,12 +1913,249 @@ namespace Asparagus.Sdk.Internal.Runtime
             _hasActiveControlPlaneSession = false;
             _currentSessionCollectedUs = 0L;
 
+            EnsureModelFeaturesLoaded(env);
+            AdPropensityFeatureSnapshot featSnap = GetFeaturesSnapshot(env);
+            featSnap.FoldSession(sessionSec, featSnap.RunningGameEventCount);
+
             if (persistToDisk)
             {
                 _worker.EnqueueSaveHistory(env, new CollectionHistory(
                     baseline.SessionsBefore,
                     baseline.CollectedSecondsBefore,
                     baseline.LongestSessionSecondsBefore));
+                _worker.EnqueueSaveModelFeatures(env, featSnap);
+            }
+        }
+
+        private AsparagusEnvironment ResolveDisplayEnvironment()
+        {
+            if (_hasActiveControlPlaneSession)
+            {
+                return _activeControlPlaneEnvironment;
+            }
+            if (!string.IsNullOrEmpty(_transport.ControlPlaneBaseUrl))
+            {
+                return AsparagusEndpoints.ClassifyEnvironment(_transport.ControlPlaneBaseUrl);
+            }
+            AsparagusConfiguration cfg = GetEffectiveConfiguration();
+            return cfg.ResolveEnvironment(IsEditorOrDevelopmentBuild());
+        }
+
+        private AdPropensityFeatureSnapshot GetFeaturesSnapshot(AsparagusEnvironment environment)
+        {
+            return environment == AsparagusEnvironment.Staging ? _stagingFeatures : _productionFeatures;
+        }
+
+        private void EnsureModelFeaturesLoaded(AsparagusEnvironment environment)
+        {
+            if (!_worker.IsStartupLoadComplete)
+            {
+                return;
+            }
+
+            if (environment == AsparagusEnvironment.Staging)
+            {
+                if (!_stagingFeaturesLoadedFromWorker)
+                {
+                    _stagingFeatures.CopyFrom(_worker.GetLoadedModelFeatures(AsparagusEnvironment.Staging));
+                    _stagingFeaturesLoadedFromWorker = true;
+                }
+            }
+            else
+            {
+                if (!_productionFeaturesLoadedFromWorker)
+                {
+                    _productionFeatures.CopyFrom(_worker.GetLoadedModelFeatures(AsparagusEnvironment.Production));
+                    _productionFeaturesLoadedFromWorker = true;
+                }
+            }
+        }
+
+        private void RecordGameEventForAdPropensity(string eventName, IReadOnlyDictionary<string, Value> eventData)
+        {
+            EnsureModelFeaturesLoaded(_activeControlPlaneEnvironment);
+            AdPropensityFeatureSnapshot snap = GetFeaturesSnapshot(_activeControlPlaneEnvironment);
+            snap.OnGameEvent(eventName, eventData);
+            _worker.EnqueueSaveModelFeatures(_activeControlPlaneEnvironment, snap);
+        }
+
+        private void ResetAdPropensitySessionState()
+        {
+            _isAdPropensityPermitted = false;
+            _modelGeneration++;
+            _targetModelUrl = string.Empty;
+            _modelCacheCheckInFlight = false;
+            _modelDownloadInFlight = false;
+            _modelFetchRetryAttempt = 0;
+            _nextModelFetchRetrySteadyMs = 0L;
+        }
+
+        private void ConfigureAdPropensityForSession(SessionStartResponse response)
+        {
+            bool permitted = response != null
+                && response.Settings != null
+                && response.Settings.InferenceAdPropensity;
+
+            _isAdPropensityPermitted = permitted;
+            _modelGeneration++;
+            _modelCacheCheckInFlight = false;
+            _modelDownloadInFlight = false;
+            _modelFetchRetryAttempt = 0;
+            _nextModelFetchRetrySteadyMs = 0L;
+
+            if (!permitted)
+            {
+                _targetModelUrl = string.Empty;
+                return;
+            }
+
+            if (!response.TryGetEndpointUrl(NamedEndpoint.AdPropensityModelName, NamedEndpoint.Version1, out string modelUrl)
+                || string.IsNullOrEmpty(modelUrl))
+            {
+                _targetModelUrl = string.Empty;
+                return;
+            }
+
+            _targetModelUrl = modelUrl;
+
+            if (_modelRunner != null
+                && _modelRunner.IsModelLoaded
+                && string.Equals(_modelRunner.LoadedModelUrl, modelUrl, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (_modelRunner != null && _modelRunner.IsModelLoaded)
+            {
+                _modelRunner.Unload();
+            }
+
+            if (_modelBackendMissing)
+            {
+                return;
+            }
+
+            _modelCacheCheckInFlight = true;
+            _worker.EnqueueLoadCachedModel(_modelGeneration, modelUrl);
+
+            // In synchronous test mode (or if cache responds immediately), complete cache check & advance fetch right away.
+            PumpAdPropensityModelLifecycle(_clockSource.SteadyTimeUs / 1000L);
+        }
+
+        private void PumpAdPropensityModelLifecycle(long nowSteadyMs)
+        {
+            while (_worker.TryDequeueLoadedCachedModel(out uint reqId, out string cachedUrl, out byte[] cachedBytes))
+            {
+                if (reqId != _modelGeneration || !_isAdPropensityPermitted)
+                {
+                    continue;
+                }
+
+                _modelCacheCheckInFlight = false;
+
+                if (cachedBytes != null && cachedBytes.Length > 0 && _modelRunner != null)
+                {
+                    if (_modelRunner.TryLoadModel(cachedUrl, cachedBytes, out bool backendMissing, out string loadErr))
+                    {
+                        _modelFetchRetryAttempt = 0;
+                        _nextModelFetchRetrySteadyMs = 0L;
+                    }
+                    else if (backendMissing)
+                    {
+                        _modelBackendMissing = true;
+                        _diagnostics.RecordWarning(
+                            "sentis_package_missing",
+                            loadErr ?? "Unity.InferenceEngine / Unity.Sentis package is not installed.",
+                            _clockSource.UnityTimeUs);
+                    }
+                }
+            }
+
+            if (!_isAdPropensityPermitted
+                || string.IsNullOrEmpty(_targetModelUrl)
+                || _modelCacheCheckInFlight
+                || _modelDownloadInFlight
+                || _modelBackendMissing
+                || nowSteadyMs < _nextModelFetchRetrySteadyMs)
+            {
+                return;
+            }
+
+            if (_modelRunner != null
+                && _modelRunner.IsModelLoaded
+                && string.Equals(_modelRunner.LoadedModelUrl, _targetModelUrl, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            uint gen = _modelGeneration;
+            string url = _targetModelUrl;
+            _modelDownloadInFlight = true;
+            HttpRequestSpec spec = HttpRequestSpec.CreateGet(url);
+            _httpTransport.StartPost(in spec, result => HandleModelDownloadCompleted(gen, url, result));
+        }
+
+        private void HandleModelDownloadCompleted(uint generation, string url, HttpResponseResult result)
+        {
+            try
+            {
+                if (_isShutdown || generation != _modelGeneration || !_isAdPropensityPermitted)
+                {
+                    return;
+                }
+
+                _modelDownloadInFlight = false;
+
+                if (result.StatusCode == 200L
+                    && result.Body != null
+                    && result.BodyLength > 0
+                    && result.BodyLength <= AdPropensityModelCache.MaxModelBytes)
+                {
+                    byte[] exactBytes;
+                    if (result.BodyLength == result.Body.Length)
+                    {
+                        exactBytes = result.Body;
+                    }
+                    else
+                    {
+                        exactBytes = new byte[result.BodyLength];
+                        Buffer.BlockCopy(result.Body, 0, exactBytes, 0, result.BodyLength);
+                    }
+
+                    _worker.EnqueueSaveCachedModel(url, exactBytes);
+
+                    if (_modelRunner != null)
+                    {
+                        if (_modelRunner.TryLoadModel(url, exactBytes, out bool backendMissing, out string loadErr))
+                        {
+                            _modelFetchRetryAttempt = 0;
+                            _nextModelFetchRetrySteadyMs = 0L;
+                            return;
+                        }
+
+                        if (backendMissing)
+                        {
+                            _modelBackendMissing = true;
+                            _diagnostics.RecordWarning(
+                                "sentis_package_missing",
+                                loadErr ?? "Unity.InferenceEngine / Unity.Sentis package is not installed.",
+                                _clockSource.UnityTimeUs);
+                            return;
+                        }
+                    }
+                }
+
+                SessionSettings settings = _transport.ActiveSettings ?? SessionSettings.CreateDefaults();
+                long delayMs = _retryPolicy.ComputeDelayMs(
+                    _modelFetchRetryAttempt,
+                    settings.EffectiveRetryFirstWaitMs,
+                    settings.RetryLongestWaitMs);
+                _modelFetchRetryAttempt++;
+                _nextModelFetchRetrySteadyMs = (_clockSource.SteadyTimeUs / 1000L) + delayMs;
+            }
+            catch
+            {
+                _modelDownloadInFlight = false;
             }
         }
 

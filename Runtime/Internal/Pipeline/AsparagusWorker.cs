@@ -74,8 +74,29 @@ namespace Asparagus.Sdk.Internal.Pipeline
             public string Detail;
         }
 
+        private struct ModelCacheLoadJob
+        {
+            public uint RequestId;
+            public string Url;
+        }
+
+        private struct ModelCacheSaveJob
+        {
+            public string Url;
+            public byte[] Bytes;
+        }
+
+        private struct LoadedCachedModelResult
+        {
+            public uint RequestId;
+            public string Url;
+            public byte[] Bytes;
+        }
+
         private readonly DiskBatchQueue _diskQueue;
         private readonly CollectionHistoryStore _historyStore;
+        private readonly AdPropensityFeatureStore _featureStore;
+        private readonly AdPropensityModelCache _modelCache;
         private readonly bool _runSynchronouslyForTests;
         private readonly object _sync = new object();
 
@@ -85,6 +106,9 @@ namespace Asparagus.Sdk.Internal.Pipeline
         private readonly Queue<ScopeFilterJob> _scopeFilterQueue = new Queue<ScopeFilterJob>(2);
         private readonly Queue<Batch> _recycledBatches = new Queue<Batch>(8);
         private readonly Queue<WorkerDiagnostic> _workerDiagnostics = new Queue<WorkerDiagnostic>(8);
+        private readonly Queue<ModelCacheLoadJob> _modelCacheLoadQueue = new Queue<ModelCacheLoadJob>(2);
+        private readonly Queue<ModelCacheSaveJob> _modelCacheSaveQueue = new Queue<ModelCacheSaveJob>(2);
+        private readonly Queue<LoadedCachedModelResult> _loadedCachedModels = new Queue<LoadedCachedModelResult>(2);
 
         // Worker-owned reusable encode buffers (never accessed from main thread)
         private readonly ProtobufWireWriter _wireWriter = new ProtobufWireWriter(16384);
@@ -97,7 +121,7 @@ namespace Asparagus.Sdk.Internal.Pipeline
         private bool _uploadInFlight;
         private bool _canAcceptImmediateUpload;
 
-        // Off-main-thread startup load & coalesced environment-scoped CollectionHistory persistence
+        // Off-main-thread startup load & coalesced environment-scoped CollectionHistory + ModelFeature persistence
         private bool _isStartupLoadComplete = true;
         private CollectionHistory _loadedStagingHistory;
         private CollectionHistory _loadedProductionHistory;
@@ -106,6 +130,13 @@ namespace Asparagus.Sdk.Internal.Pipeline
         private bool _hasPendingProductionHistorySave;
         private CollectionHistory _pendingProductionHistoryToSave;
 
+        private readonly AdPropensityFeatureSnapshot _loadedStagingFeatures = new AdPropensityFeatureSnapshot();
+        private readonly AdPropensityFeatureSnapshot _loadedProductionFeatures = new AdPropensityFeatureSnapshot();
+        private bool _hasPendingStagingFeaturesSave;
+        private AdPropensityFeatureSnapshot _pendingStagingFeaturesToSave;
+        private bool _hasPendingProductionFeaturesSave;
+        private AdPropensityFeatureSnapshot _pendingProductionFeaturesToSave;
+
         private volatile bool _shutdownRequested;
         private readonly AutoResetEvent _wakeSignal;
         private readonly Thread _thread;
@@ -113,10 +144,14 @@ namespace Asparagus.Sdk.Internal.Pipeline
         public AsparagusWorker(
             DiskBatchQueue diskQueue,
             bool runSynchronouslyForTests = false,
-            CollectionHistoryStore historyStore = null)
+            CollectionHistoryStore historyStore = null,
+            AdPropensityFeatureStore featureStore = null,
+            AdPropensityModelCache modelCache = null)
         {
             _diskQueue = diskQueue ?? throw new ArgumentNullException(nameof(diskQueue));
             _historyStore = historyStore;
+            _featureStore = featureStore;
+            _modelCache = modelCache;
             _runSynchronouslyForTests = runSynchronouslyForTests;
 
             if (!_runSynchronouslyForTests)
@@ -164,6 +199,93 @@ namespace Asparagus.Sdk.Internal.Pipeline
                 return environment == AsparagusEnvironment.Staging
                     ? _loadedStagingHistory
                     : _loadedProductionHistory;
+            }
+        }
+
+        public AdPropensityFeatureSnapshot GetLoadedModelFeatures(AsparagusEnvironment environment)
+        {
+            lock (_sync)
+            {
+                return environment == AsparagusEnvironment.Staging
+                    ? _loadedStagingFeatures.Clone()
+                    : _loadedProductionFeatures.Clone();
+            }
+        }
+
+        public void EnqueueSaveModelFeatures(AsparagusEnvironment environment, AdPropensityFeatureSnapshot snapshot)
+        {
+            if (_shutdownRequested || _featureStore == null || snapshot == null) return;
+
+            AdPropensityFeatureSnapshot copy = snapshot.Clone();
+            lock (_sync)
+            {
+                if (environment == AsparagusEnvironment.Staging)
+                {
+                    _pendingStagingFeaturesToSave = copy;
+                    _hasPendingStagingFeaturesSave = true;
+                }
+                else
+                {
+                    _pendingProductionFeaturesToSave = copy;
+                    _hasPendingProductionFeaturesSave = true;
+                }
+            }
+
+            SignalOrRun();
+        }
+
+        public void EnqueueLoadCachedModel(uint requestId, string url)
+        {
+            if (_shutdownRequested || string.IsNullOrEmpty(url)) return;
+
+            lock (_sync)
+            {
+                _modelCacheLoadQueue.Enqueue(new ModelCacheLoadJob
+                {
+                    RequestId = requestId,
+                    Url = url
+                });
+            }
+
+            SignalOrRun();
+        }
+
+        public void EnqueueSaveCachedModel(string url, byte[] modelBytes)
+        {
+            if (_shutdownRequested || _modelCache == null || string.IsNullOrEmpty(url) || modelBytes == null || modelBytes.Length == 0)
+            {
+                return;
+            }
+
+            lock (_sync)
+            {
+                _modelCacheSaveQueue.Enqueue(new ModelCacheSaveJob
+                {
+                    Url = url,
+                    Bytes = modelBytes
+                });
+            }
+
+            SignalOrRun();
+        }
+
+        public bool TryDequeueLoadedCachedModel(out uint requestId, out string url, out byte[] modelBytes)
+        {
+            lock (_sync)
+            {
+                if (_loadedCachedModels.Count == 0)
+                {
+                    requestId = 0u;
+                    url = string.Empty;
+                    modelBytes = null;
+                    return false;
+                }
+
+                LoadedCachedModelResult res = _loadedCachedModels.Dequeue();
+                requestId = res.RequestId;
+                url = res.Url ?? string.Empty;
+                modelBytes = res.Bytes;
+                return true;
             }
         }
 
@@ -566,7 +688,7 @@ namespace Asparagus.Sdk.Internal.Pipeline
 
         private void ProcessAllPendingJobs()
         {
-            // 1. Startup disk loads (disk batch queue + both Staging & Production CollectionHistory off main thread)
+            // 1. Startup disk loads (disk batch queue + Staging/Production CollectionHistory + Decision 209 feature store off main thread)
             while (TryDequeueStartupLoad(out StartupLoadJob loadJob))
             {
                 _diskQueue.LoadFromDisk(loadJob.NowUtcMs, loadJob.ActiveOrg, loadJob.ActiveDeployment, loadJob.ActiveSource);
@@ -576,10 +698,30 @@ namespace Asparagus.Sdk.Internal.Pipeline
                 CollectionHistory loadedProduction = _historyStore != null
                     ? _historyStore.LoadFromDisk(AsparagusEnvironment.Production)
                     : default;
+
+                AdPropensityFeatureSnapshot loadedStagingFeat = null;
+                AdPropensityFeatureSnapshot loadedProductionFeat = null;
+                if (_featureStore != null)
+                {
+                    loadedStagingFeat = _featureStore.LoadFromDisk(AsparagusEnvironment.Staging, out bool recoveredStaging);
+                    if (recoveredStaging)
+                    {
+                        _featureStore.SaveToDisk(AsparagusEnvironment.Staging, loadedStagingFeat);
+                    }
+
+                    loadedProductionFeat = _featureStore.LoadFromDisk(AsparagusEnvironment.Production, out bool recoveredProd);
+                    if (recoveredProd)
+                    {
+                        _featureStore.SaveToDisk(AsparagusEnvironment.Production, loadedProductionFeat);
+                    }
+                }
+
                 lock (_sync)
                 {
                     _loadedStagingHistory = loadedStaging;
                     _loadedProductionHistory = loadedProduction;
+                    _loadedStagingFeatures.CopyFrom(loadedStagingFeat);
+                    _loadedProductionFeatures.CopyFrom(loadedProductionFeat);
                     if (_startupLoadQueue.Count == 0)
                     {
                         _isStartupLoadComplete = true;
@@ -622,6 +764,51 @@ namespace Asparagus.Sdk.Internal.Pipeline
                 }
             }
 
+            // 5b. Coalesced per-environment Decision 209 feature store saves
+            if (TryClaimFeaturesSave(AsparagusEnvironment.Staging, out AdPropensityFeatureSnapshot stagingFeaturesToSave))
+            {
+                if (_featureStore != null)
+                {
+                    _featureStore.SaveToDisk(AsparagusEnvironment.Staging, stagingFeaturesToSave);
+                }
+            }
+
+            if (TryClaimFeaturesSave(AsparagusEnvironment.Production, out AdPropensityFeatureSnapshot productionFeaturesToSave))
+            {
+                if (_featureStore != null)
+                {
+                    _featureStore.SaveToDisk(AsparagusEnvironment.Production, productionFeaturesToSave);
+                }
+            }
+
+            // 5c. Off-main-thread .sentis model cache saves & loads
+            while (TryDequeueModelCacheSave(out ModelCacheSaveJob saveJob))
+            {
+                if (_modelCache != null)
+                {
+                    _modelCache.SaveModelToCache(saveJob.Url, saveJob.Bytes);
+                }
+            }
+
+            while (TryDequeueModelCacheLoad(out ModelCacheLoadJob cacheLoadJob))
+            {
+                byte[] cachedBytes = null;
+                if (_modelCache != null)
+                {
+                    _modelCache.TryLoadCachedModel(cacheLoadJob.Url, out cachedBytes);
+                }
+
+                lock (_sync)
+                {
+                    _loadedCachedModels.Enqueue(new LoadedCachedModelResult
+                    {
+                        RequestId = cacheLoadJob.RequestId,
+                        Url = cacheLoadJob.Url,
+                        Bytes = cachedBytes
+                    });
+                }
+            }
+
             // 6. Prepare next upload payload off disk if requested
             if (TryClaimPrepareRequest(out long nowUtcMs))
             {
@@ -654,6 +841,65 @@ namespace Asparagus.Sdk.Internal.Pipeline
 
                 snapshot = _pendingProductionHistoryToSave;
                 _hasPendingProductionHistorySave = false;
+                return true;
+            }
+        }
+
+        private bool TryClaimFeaturesSave(AsparagusEnvironment environment, out AdPropensityFeatureSnapshot snapshot)
+        {
+            lock (_sync)
+            {
+                if (environment == AsparagusEnvironment.Staging)
+                {
+                    if (!_hasPendingStagingFeaturesSave)
+                    {
+                        snapshot = null;
+                        return false;
+                    }
+
+                    snapshot = _pendingStagingFeaturesToSave;
+                    _pendingStagingFeaturesToSave = null;
+                    _hasPendingStagingFeaturesSave = false;
+                    return true;
+                }
+
+                if (!_hasPendingProductionFeaturesSave)
+                {
+                    snapshot = null;
+                    return false;
+                }
+
+                snapshot = _pendingProductionFeaturesToSave;
+                _pendingProductionFeaturesToSave = null;
+                _hasPendingProductionFeaturesSave = false;
+                return true;
+            }
+        }
+
+        private bool TryDequeueModelCacheLoad(out ModelCacheLoadJob job)
+        {
+            lock (_sync)
+            {
+                if (_modelCacheLoadQueue.Count == 0)
+                {
+                    job = default;
+                    return false;
+                }
+                job = _modelCacheLoadQueue.Dequeue();
+                return true;
+            }
+        }
+
+        private bool TryDequeueModelCacheSave(out ModelCacheSaveJob job)
+        {
+            lock (_sync)
+            {
+                if (_modelCacheSaveQueue.Count == 0)
+                {
+                    job = default;
+                    return false;
+                }
+                job = _modelCacheSaveQueue.Dequeue();
                 return true;
             }
         }

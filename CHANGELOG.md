@@ -2,6 +2,27 @@
 
 All notable changes to the Asparagus Unity SDK (`com.nx10.asparagus`) are documented in this file.
 
+## [1.3.0] - 2026-11-30
+
+### Added
+- **Full `asparagus-contract-v9` Alignment:**
+  - `NamedEndpoint` (`SessionStartResponse.Endpoints`, field 14) with exact ordinal `(name, version)` lookup (`TryGetEndpointUrl`) and compliance endpoint resolution (`("access_request", "1")` / `("forget_request", "1")` with top-level fallback).
+  - `SessionSettings.InferenceAdPropensity` (field 28, default `false`), public `AdPropensityFeatureNames`, `AdPropensityFeatures`, `AdPropensityStatus` (`NotPermitted`, `NotYetDownloaded`, `Ready`), `AdPropensityResult` (`HasResult`, `IsAboveCutoff(cutoff)`), `AsparagusSDK.GetAdPropensity()`, and `AsparagusSDK.GetAdPropensityFeatures()`.
+  - Decision 209 environment-scoped persistent 5-feature model store (`AdPropensityFeatureStore`: `asparagus_model_features.dat` / `asparagus_model_features_stage.dat`) tracking `interstitial_ad_count`, signed `interstitial_quit_count`, `completed_session_count`, `historical_median_active_seconds`, and `historical_median_event_add_per_minute` from session 1 on, with killed-app running-session recovery on startup load.
+  - Advance non-blocking HTTP `GET` fetching (`HttpRequestSpec.CreateGet`), URL-keyed atomic `.sentis` disk cache (`AdPropensityModelCache`, pruning superseded URLs), jittered retry backoff matching uploads, and zero-dependency dynamic `SentisAdPropensityModelRunner` binding to `Unity.InferenceEngine` or `Unity.Sentis` (with `ignoreIfMissing="1"` in `Runtime/link.xml` and pluggable `IAdPropensityModelRunner`).
+  - **Event Standard v8 (58 Core Events, 14 Spans, 28 Standard Attributes & Rule 19):**
+    - Synced `Contracts~/events/core_events.json`, `Runtime/Contracts/Data/core_events.json`, and `Contracts~/events/README.md`.
+    - Added 4 new `CoreSpans` (`Cutscene`, `NpcChat`, `Fight`, `Map`), all 58 `CoreEventNames` + `SdkEvents` + `IsSdkEvent`, all 28 `StandardAttributes` (25 scalars + 3 prefix families + key helpers), and 44 new zero-allocation `CoreEventSender` helpers.
+    - Implemented Rule 19 automatic SDK lifecycle events (`app_backgrounded`, `app_foregrounded` including orphan `span_number = 0` after long-pause session expiry, and `app_quit` on `OnApplicationQuit()`).
+  - **Four Window Rules (Decision 191 / W0-11), Always-On `sensor_us` Clock (Decision 196), `app_version` Enforcement (Decision 162) & `new_session_after_s = 300` Default (Decision 193):**
+    - Strict window-boundary sample clamping/rollover with zero-GC chronological motion+touch merge-drain, background-pause batch separation (omitting `Batch.Touch` when paused), and always-on `ClockReading.SensorUs` whenever native sensor clock is readable.
+- Updated `Samples~/StageTestHarness/AsparagusStageTestPanel.cs` with `PopupShown`/`PopupClosed`, interstitial ad buttons, `Evaluate Ad Propensity (GetAdPropensity())` button, and live ad propensity status + 5-feature dashboard.
+- Added comprehensive EditMode NUnit test suites (`Milestone15WindowRulesTests`, `Milestone16EventsAndRule19Tests`, `Milestone17AdPropensityAndEndpointsTests`).
+
+### Changed
+- Renamed `CoreEventSender.Purchase` parameter `price` -> `amount` and wire field key to `"amount"` per Decision 178 (never emits `"price"`), and added optional `trigger`, `id`, and `entryPoint` fields on existing core event helpers.
+- Updated `SessionSettings.DefaultNewSessionAfterS` from `1800` to `300` (Decision 193) and bumped `AsparagusSDK.SdkVersion` / `package.json` to `1.3.0`.
+
 ## [1.2.1] - 2026-11-30
 
 ### Fixed

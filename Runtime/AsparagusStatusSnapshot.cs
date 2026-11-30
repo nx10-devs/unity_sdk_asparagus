@@ -46,6 +46,15 @@ namespace Asparagus.Sdk
         public readonly string ControlPlaneBaseUrl;
         public readonly long SessionTouchSamples;
 
+        public readonly AdPropensityStatus AdPropensityStatus;
+        public readonly long InterstitialAdCount;
+        public readonly long InterstitialQuitCount;
+        public readonly uint CompletedSessionCount;
+        public readonly bool HasMedianActiveSeconds;
+        public readonly double MedianActiveSeconds;
+        public readonly bool HasMedianEventAddPerMinute;
+        public readonly double MedianEventAddPerMinute;
+
         public AsparagusStatusSnapshot(
             bool isInitialized,
             bool isSessionActive,
@@ -79,7 +88,15 @@ namespace Asparagus.Sdk
             uint historyLongestSessionSecondsBefore = 0u,
             AsparagusEnvironment activeEnvironment = AsparagusEnvironment.Staging,
             string controlPlaneBaseUrl = null,
-            long sessionTouchSamples = 0L)
+            long sessionTouchSamples = 0L,
+            AdPropensityStatus adPropensityStatus = AdPropensityStatus.NotPermitted,
+            long interstitialAdCount = 0L,
+            long interstitialQuitCount = 0L,
+            uint completedSessionCount = 0u,
+            bool hasMedianActiveSeconds = false,
+            double medianActiveSeconds = 0d,
+            bool hasMedianEventAddPerMinute = false,
+            double medianEventAddPerMinute = 0d)
         {
             IsInitialized = isInitialized;
             IsSessionActive = isSessionActive;
@@ -119,6 +136,15 @@ namespace Asparagus.Sdk
             ActiveEnvironment = activeEnvironment;
             ControlPlaneBaseUrl = controlPlaneBaseUrl ?? string.Empty;
             SessionTouchSamples = sessionTouchSamples;
+
+            AdPropensityStatus = adPropensityStatus;
+            InterstitialAdCount = interstitialAdCount;
+            InterstitialQuitCount = interstitialQuitCount;
+            CompletedSessionCount = completedSessionCount;
+            HasMedianActiveSeconds = hasMedianActiveSeconds;
+            MedianActiveSeconds = hasMedianActiveSeconds ? medianActiveSeconds : 0d;
+            HasMedianEventAddPerMinute = hasMedianEventAddPerMinute;
+            MedianEventAddPerMinute = hasMedianEventAddPerMinute ? medianEventAddPerMinute : 0d;
         }
     }
 }

@@ -347,6 +347,26 @@ namespace Asparagus.Sdk.Samples
             }
             GUILayout.EndHorizontal();
 
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("AdStarted (interstitial)"))
+            {
+                AsparagusSDK.SendCoreEvent.AdStarted("interstitial", id: "ad-int-1");
+                AppendLog("SendCoreEvent.AdStarted(interstitial, id=ad-int-1).");
+            }
+            if (GUILayout.Button("AdFinished (interstitial)"))
+            {
+                AsparagusSDK.SendCoreEvent.AdFinished("interstitial", completed: true, id: "ad-int-1");
+                AppendLog("SendCoreEvent.AdFinished(interstitial, completed=true, id=ad-int-1).");
+            }
+            if (GUILayout.Button("Evaluate Ad Propensity (GetAdPropensity())"))
+            {
+                AdPropensityResult res = AsparagusSDK.GetAdPropensity();
+                AppendLog("GetAdPropensity(): Status=" + res.Status
+                    + ", Score=" + res.Score.ToString("F4")
+                    + ", Above0.5=" + res.IsAboveCutoff(0.5) + ".");
+            }
+            GUILayout.EndHorizontal();
+
             GUILayout.EndVertical();
         }
 
@@ -428,6 +448,13 @@ namespace Asparagus.Sdk.Samples
             GUILayout.Label(
                 "Disk Queue: " + s.DiskQueuedBatches + " batch(es), " + s.DiskQueuedBytes + " bytes"
                 + " | Retries (Sess/Up/401): " + s.SessionRetryAttempt + " / " + s.UploadRetryAttempt + " / " + s.Consecutive401Count);
+            GUILayout.Label(
+                "Ad Propensity: " + s.AdPropensityStatus
+                + " | IntAds=" + s.InterstitialAdCount
+                + ", IntQuits=" + s.InterstitialQuitCount
+                + ", DoneSess=" + s.CompletedSessionCount
+                + ", MedSec=" + (s.HasMedianActiveSeconds ? s.MedianActiveSeconds.ToString("F2") : "no value")
+                + ", MedEv/m=" + (s.HasMedianEventAddPerMinute ? s.MedianEventAddPerMinute.ToString("F3") : "no value"));
             GUILayout.EndVertical();
         }
 

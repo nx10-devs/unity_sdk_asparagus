@@ -357,13 +357,27 @@ namespace Asparagus.Sdk.Internal.Network
 
         public void SendPersonalDataAccessRequest(string jsonBody, Action<bool, long> callback)
         {
-            string url = _activeResponse != null ? _activeResponse.AccessRequestEndpoint : string.Empty;
+            string url = string.Empty;
+            if (_activeResponse != null)
+            {
+                if (!_activeResponse.TryGetEndpointUrl(NamedEndpoint.AccessRequestName, NamedEndpoint.Version1, out url))
+                {
+                    url = _activeResponse.AccessRequestEndpoint;
+                }
+            }
             SendCompliancePost(url, jsonBody, callback);
         }
 
         public void SendPersonalDataForgetRequest(string jsonBody, Action<bool, long> callback)
         {
-            string url = _activeResponse != null ? _activeResponse.ForgetRequestEndpoint : string.Empty;
+            string url = string.Empty;
+            if (_activeResponse != null)
+            {
+                if (!_activeResponse.TryGetEndpointUrl(NamedEndpoint.ForgetRequestName, NamedEndpoint.Version1, out url))
+                {
+                    url = _activeResponse.ForgetRequestEndpoint;
+                }
+            }
             SendCompliancePost(url, jsonBody, callback);
         }
 

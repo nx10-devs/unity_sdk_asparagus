@@ -11,6 +11,7 @@ namespace Asparagus.Sdk.Internal.Network
         public readonly byte[] Body;
         public readonly int BodyLength;
         public readonly int TimeoutSeconds;
+        public readonly string Method;
 
         public HttpRequestSpec(
             string url,
@@ -19,7 +20,8 @@ namespace Asparagus.Sdk.Internal.Network
             string contentEncoding,
             byte[] body,
             int bodyLength,
-            int timeoutSeconds = 15)
+            int timeoutSeconds = 15,
+            string method = "POST")
         {
             Url = url ?? string.Empty;
             BearerToken = bearerToken;
@@ -28,6 +30,20 @@ namespace Asparagus.Sdk.Internal.Network
             Body = body;
             BodyLength = bodyLength;
             TimeoutSeconds = timeoutSeconds > 0 ? timeoutSeconds : 15;
+            Method = string.IsNullOrEmpty(method) ? "POST" : method;
+        }
+
+        public static HttpRequestSpec CreateGet(string url, int timeoutSeconds = 30)
+        {
+            return new HttpRequestSpec(
+                url,
+                null,
+                null,
+                null,
+                null,
+                0,
+                timeoutSeconds > 0 ? timeoutSeconds : 30,
+                "GET");
         }
     }
 
@@ -56,7 +72,7 @@ namespace Asparagus.Sdk.Internal.Network
     }
 
     /// <summary>
-    /// Non-blocking HTTP POST transport interface decouplable from <c>UnityWebRequest</c> for EditMode tests.
+    /// Non-blocking HTTP transport interface decouplable from <c>UnityWebRequest</c> for EditMode tests.
     /// </summary>
     public interface IHttpTransport : IDisposable
     {

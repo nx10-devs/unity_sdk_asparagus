@@ -131,6 +131,25 @@ namespace Asparagus.Sdk.Contracts
         }
     }
 
+    public sealed class NamedEndpoint
+    {
+        public const string AccessRequestName = "access_request";
+        public const string ForgetRequestName = "forget_request";
+        public const string AdPropensityModelName = "ad_propensity_model";
+        public const string Version1 = "1";
+
+        public string Name = string.Empty;
+        public string Version = string.Empty;
+        public string Url = string.Empty;
+
+        public void Clear()
+        {
+            Name = string.Empty;
+            Version = string.Empty;
+            Url = string.Empty;
+        }
+    }
+
     public sealed class ModelReference
     {
         public string Purpose = string.Empty;
@@ -182,6 +201,7 @@ namespace Asparagus.Sdk.Contracts
         public const uint MaxNewSessionAfterS = 86400;
         public const uint DefaultMagnetometerHz = 10;
         public const uint DefaultMagnetometerHoldTolerance = 0;
+        public const bool DefaultInferenceAdPropensity = false;
 
         public string Version = string.Empty;
 
@@ -218,6 +238,7 @@ namespace Asparagus.Sdk.Contracts
 
         public uint MagnetometerHz = DefaultMagnetometerHz;
         public uint MagnetometerHoldTolerance = DefaultMagnetometerHoldTolerance;
+        public bool InferenceAdPropensity = DefaultInferenceAdPropensity;
 
         /// <summary>
         /// Per <c>session.proto</c>: a first retry wait above the longest counts as the longest.
@@ -261,6 +282,7 @@ namespace Asparagus.Sdk.Contracts
             NewSessionAfterS = DefaultNewSessionAfterS;
             MagnetometerHz = DefaultMagnetometerHz;
             MagnetometerHoldTolerance = DefaultMagnetometerHoldTolerance;
+            InferenceAdPropensity = DefaultInferenceAdPropensity;
         }
 
         public SessionSettings Clone()
@@ -293,7 +315,8 @@ namespace Asparagus.Sdk.Contracts
                 TokenLifeS = TokenLifeS,
                 NewSessionAfterS = NewSessionAfterS,
                 MagnetometerHz = MagnetometerHz,
-                MagnetometerHoldTolerance = MagnetometerHoldTolerance
+                MagnetometerHoldTolerance = MagnetometerHoldTolerance,
+                InferenceAdPropensity = InferenceAdPropensity
             };
         }
 
@@ -382,6 +405,33 @@ namespace Asparagus.Sdk.Contracts
         public SessionSettings Settings = SessionSettings.CreateDefaults();
         public readonly List<ModelReference> Models = new List<ModelReference>();
         public string SettingsLabel = string.Empty;
+        public readonly List<NamedEndpoint> Endpoints = new List<NamedEndpoint>();
+
+        /// <summary>
+        /// Looks up a named endpoint by exact <see cref="StringComparison.Ordinal"/> match on both
+        /// <paramref name="name"/> and <paramref name="version"/> (<c>"1"</c> and <c>"01"</c> are distinct).
+        /// </summary>
+        public bool TryGetEndpointUrl(string name, string version, out string url)
+        {
+            if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(version))
+            {
+                for (int i = 0; i < Endpoints.Count; i++)
+                {
+                    NamedEndpoint ep = Endpoints[i];
+                    if (ep != null
+                        && string.Equals(ep.Name, name, StringComparison.Ordinal)
+                        && string.Equals(ep.Version, version, StringComparison.Ordinal)
+                        && !string.IsNullOrEmpty(ep.Url))
+                    {
+                        url = ep.Url;
+                        return true;
+                    }
+                }
+            }
+
+            url = string.Empty;
+            return false;
+        }
 
         public void Clear()
         {
@@ -405,6 +455,7 @@ namespace Asparagus.Sdk.Contracts
             }
             Models.Clear();
             SettingsLabel = string.Empty;
+            Endpoints.Clear();
         }
     }
 }

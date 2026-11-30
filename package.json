@@ -1,14 +1,15 @@
 {
   "name": "com.nx10.asparagus",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "displayName": "Asparagus SDK",
-  "description": "High-frequency native motion, event-stream touch, game event, span, and state telemetry SDK for the Asparagus data stack (asparagus-contract-v7, Schema v3).",
+  "description": "High-frequency native motion, event-stream touch, 58 core events / 14 spans, state telemetry, and on-device .sentis ad propensity inference SDK for the Asparagus data stack (asparagus-contract-v9, Schema v3).",
   "unity": "2021.3",
   "keywords": [
     "asparagus",
     "telemetry",
     "sensors",
     "analytics",
+    "inference",
     "nx10"
   ],
   "author": {
@@ -22,7 +23,7 @@
   "samples": [
     {
       "displayName": "Stage Test & Diagnostics Harness",
-      "description": "AsparagusConfig-backed runtime UI panel for Staging/Production Control Plane testing, core events, simulated desktop sensor bursts, and offline .binpb.gz export.",
+      "description": "AsparagusConfig-backed runtime UI panel for Staging/Production Control Plane testing, core events, on-device ad propensity evaluation, simulated desktop sensor bursts, and offline .binpb.gz export.",
       "path": "Samples~/StageTestHarness"
     }
   ]
