@@ -39,6 +39,7 @@ namespace Asparagus.Sdk.Internal.Capture
         private double _pressureScale = SampleQuantizer.TouchPressureScale;
 
         private int _totalTouchSampleCount;
+        private long _sessionTouchSampleCount;
 
         public TouchWindowAggregator()
         {
@@ -70,6 +71,11 @@ namespace Asparagus.Sdk.Internal.Capture
         public int TotalTouchSampleCount
         {
             get { return _totalTouchSampleCount; }
+        }
+
+        public long SessionTouchSampleCount
+        {
+            get { return _sessionTouchSampleCount; }
         }
 
         public int ActiveTouchCount
@@ -170,6 +176,7 @@ namespace Asparagus.Sdk.Internal.Capture
                 _windowGaps);
 
             _totalTouchSampleCount += added;
+            _sessionTouchSampleCount += added;
 
             if (builder.IsFinished)
             {
@@ -291,6 +298,7 @@ namespace Asparagus.Sdk.Internal.Capture
             _completedContacts.Clear();
             _windowGaps.Clear();
             _totalTouchSampleCount = 0;
+            _sessionTouchSampleCount = 0L;
         }
 
         public void RecycleTouch(Touch touch)

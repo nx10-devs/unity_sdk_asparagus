@@ -3,6 +3,7 @@
     "rootNamespace": "Asparagus.Sdk.Tests",
     "references": [
         "GUID:48c140062cb74004b910e4db1ca6d62f",
+        "GUID:75469ad4d38634e559750d17036d5f7c",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

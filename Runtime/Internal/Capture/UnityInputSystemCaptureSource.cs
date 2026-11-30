@@ -4,6 +4,7 @@ using Asparagus.Sdk.Contracts;
 using Asparagus.Sdk.Internal.Time;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.LowLevel;
 
 namespace Asparagus.Sdk.Internal.Capture
@@ -618,61 +619,125 @@ namespace Asparagus.Sdk.Internal.Capture
                     return;
                 }
 
-                if (eventPtr.type != StateEvent.Type)
+                if (eventPtr.type != StateEvent.Type && eventPtr.type != DeltaStateEvent.Type)
                 {
                     return;
                 }
 
-                if (!touchscreen.primaryTouch.ReadValueFromEvent(eventPtr, out TouchState ts))
+                var touches = touchscreen.touches;
+                if (eventPtr.type == StateEvent.Type
+                    && (touches.Count == 0 || !touches[0].phase.ReadValueFromEvent(eventPtr, out _)))
                 {
+                    // Native Android/iOS 36-byte (and TouchSimulation 56-byte) single-touch 'TOUC' StateEvent:
+                    // Touchscreen.GetStateOffsetForEvent maps primaryTouch child controls to offset 0 for any fingerId,
+                    // whereas primaryTouch.ReadValueFromEvent(out TouchState) rejects 36-byte events (56 > 36).
+                    TryEnqueueFromTouchControl(touchscreen.primaryTouch, eventPtr);
                     return;
                 }
 
-                if (!TryMapPhase(ts.phase, out TouchPhaseKind phase))
+                // Full-device 'TSCR' StateEvent or DeltaStateEvent targeting touches[i]:
+                bool matchedAnyTouch = false;
+                for (int i = 0; i < touches.Count; i++)
                 {
-                    return;
-                }
-
-                uint fingerId = ts.touchId >= 0 ? (uint)ts.touchId : 0u;
-                bool hasPressure = ts.pressure > 0f && !float.IsNaN(ts.pressure) && !float.IsInfinity(ts.pressure);
-
-                lock (_ringLock)
-                {
-                    long unityUs = MapEventTimeToUnityUsLocked(eventPtr.time);
-                    RawTouchSample sample = new RawTouchSample(
-                        fingerId,
-                        phase,
-                        unityUs,
-                        ts.position.x,
-                        ts.position.y,
-                        ts.radius.x,
-                        ts.radius.y,
-                        hasPressure ? ts.pressure : 0f,
-                        hasPressure);
-
-                    if (_ringCount == RingCapacity)
+                    TouchControl tc = touches[i];
+                    if (tc != null && tc.HasValueChangeInEvent(eventPtr))
                     {
-                        long droppedTimeUs = _ring[_ringHead].TimeUs;
-                        if (!_hasOverflow)
+                        if (TryEnqueueFromTouchControl(tc, eventPtr))
                         {
-                            _hasOverflow = true;
-                            _overflowStartUnityUs = droppedTimeUs;
+                            matchedAnyTouch = true;
                         }
-                        _overflowEndUnityUs = unityUs;
-
-                        _ringHead = (_ringHead + 1) % RingCapacity;
-                        _ringCount--;
                     }
+                }
 
-                    int tail = (_ringHead + _ringCount) % RingCapacity;
-                    _ring[tail] = sample;
-                    _ringCount++;
+                if (!matchedAnyTouch
+                    && eventPtr.type == DeltaStateEvent.Type
+                    && touchscreen.primaryTouch != null
+                    && touchscreen.primaryTouch.HasValueChangeInEvent(eventPtr))
+                {
+                    TryEnqueueFromTouchControl(touchscreen.primaryTouch, eventPtr);
                 }
             }
             catch
             {
                 // Total fault containment inside InputSystem callback.
             }
+        }
+
+        private bool TryEnqueueFromTouchControl(TouchControl control, InputEventPtr eventPtr)
+        {
+            if (control == null)
+            {
+                return false;
+            }
+
+            if (!control.phase.ReadValueFromEvent(eventPtr, out UnityEngine.InputSystem.TouchPhase rawPhase))
+            {
+                return false;
+            }
+
+            if (!TryMapPhase(rawPhase, out TouchPhaseKind phase))
+            {
+                return false;
+            }
+
+            if (!control.touchId.ReadValueFromEvent(eventPtr, out int rawTouchId))
+            {
+                return false;
+            }
+
+            if (!control.position.ReadValueFromEvent(eventPtr, out Vector2 pos))
+            {
+                return false;
+            }
+
+            Vector2 rad;
+            if (!control.radius.ReadValueFromEvent(eventPtr, out rad))
+            {
+                rad = Vector2.zero;
+            }
+
+            float pres;
+            bool hasPressure = control.pressure.ReadValueFromEvent(eventPtr, out pres)
+                && pres > 0f
+                && !float.IsNaN(pres)
+                && !float.IsInfinity(pres);
+
+            uint fingerId = rawTouchId >= 0 ? (uint)rawTouchId : 0u;
+
+            lock (_ringLock)
+            {
+                long unityUs = MapEventTimeToUnityUsLocked(eventPtr.time);
+                RawTouchSample sample = new RawTouchSample(
+                    fingerId,
+                    phase,
+                    unityUs,
+                    pos.x,
+                    pos.y,
+                    rad.x,
+                    rad.y,
+                    hasPressure ? pres : 0f,
+                    hasPressure);
+
+                if (_ringCount == RingCapacity)
+                {
+                    long droppedTimeUs = _ring[_ringHead].TimeUs;
+                    if (!_hasOverflow)
+                    {
+                        _hasOverflow = true;
+                        _overflowStartUnityUs = droppedTimeUs;
+                    }
+                    _overflowEndUnityUs = unityUs;
+
+                    _ringHead = (_ringHead + 1) % RingCapacity;
+                    _ringCount--;
+                }
+
+                int tail = (_ringHead + _ringCount) % RingCapacity;
+                _ring[tail] = sample;
+                _ringCount++;
+            }
+
+            return true;
         }
 
         private long MapEventTimeToUnityUsLocked(double eventTimeSec)

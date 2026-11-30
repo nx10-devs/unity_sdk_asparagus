@@ -1,6 +1,6 @@
 {
   "name": "com.nx10.asparagus",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "displayName": "Asparagus SDK",
   "description": "High-frequency native motion, event-stream touch, game event, span, and state telemetry SDK for the Asparagus data stack (asparagus-contract-v7, Schema v3).",
   "unity": "2021.3",

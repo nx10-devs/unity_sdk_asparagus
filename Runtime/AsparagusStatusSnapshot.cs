@@ -44,6 +44,7 @@ namespace Asparagus.Sdk
 
         public readonly AsparagusEnvironment ActiveEnvironment;
         public readonly string ControlPlaneBaseUrl;
+        public readonly long SessionTouchSamples;
 
         public AsparagusStatusSnapshot(
             bool isInitialized,
@@ -77,7 +78,8 @@ namespace Asparagus.Sdk
             ulong historyCollectedSecondsBefore = 0UL,
             uint historyLongestSessionSecondsBefore = 0u,
             AsparagusEnvironment activeEnvironment = AsparagusEnvironment.Staging,
-            string controlPlaneBaseUrl = null)
+            string controlPlaneBaseUrl = null,
+            long sessionTouchSamples = 0L)
         {
             IsInitialized = isInitialized;
             IsSessionActive = isSessionActive;
@@ -116,6 +118,7 @@ namespace Asparagus.Sdk
 
             ActiveEnvironment = activeEnvironment;
             ControlPlaneBaseUrl = controlPlaneBaseUrl ?? string.Empty;
+            SessionTouchSamples = sessionTouchSamples;
         }
     }
 }

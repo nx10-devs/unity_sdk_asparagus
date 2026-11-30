@@ -15,14 +15,14 @@ High-frequency native motion, event-stream touch, game event, span, and state te
 2. Click **`+` -> Add package from git URL...**
 3. Enter:
    ```text
-   https://github.com/nx10-devs/unity_sdk_asparagus.git#v1.2.0
+   https://github.com/nx10-devs/unity_sdk_asparagus.git#v1.2.1
    ```
 
 ### Option 2: `Packages/manifest.json`
 ```json
 {
   "dependencies": {
-    "com.nx10.asparagus": "https://github.com/nx10-devs/unity_sdk_asparagus.git#v1.2.0"
+    "com.nx10.asparagus": "https://github.com/nx10-devs/unity_sdk_asparagus.git#v1.2.1"
   }
 }
 ```

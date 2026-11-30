@@ -2,6 +2,17 @@
 
 All notable changes to the Asparagus Unity SDK (`com.nx10.asparagus`) are documented in this file.
 
+## [1.2.1] - 2026-11-30
+
+### Fixed
+- Fixed real-device Android and iOS `Touchscreen` event capture in `UnityInputSystemTouchSource`: replaced `primaryTouch.ReadValueFromEvent(out TouchState)` (which required 56 bytes and silently rejected every 36-byte native `'TOUC'` `StateEvent`) with allocation-free leaf child control reads (`phase`, `touchId`, `position`, `radius`, `pressure`) and added support for multi-touch `'TOUC'` events, full-device `'TSCR'` `StateEvent`s, and `DeltaStateEvent`s while keeping `allowUnsafeCode: false`.
+- Synced `_touchAggregator.TouchMode` dynamically from `_touchSource.CurrentTouchMode` before draining touch samples so runtime host changes to `InputSystem.settings.disableRedundantEventsMerging` immediately update `Touch.mode` (`TOUCH_MODE_EVENTS` vs `TOUCH_MODE_EVENTS_MERGED`) while keeping `Asparagus.Sdk` strictly read-only on `InputSystem.settings`.
+
+### Added
+- Cumulative `TouchWindowAggregator.SessionTouchSampleCount` and `AsparagusStatusSnapshot.SessionTouchSamples` (preserving source compatibility with optional defaulted constructor parameter).
+- Demo-only `InputSystem.settings.disableRedundantEventsMerging` toggle (with original setting restored in `OnDestroy`) and cumulative session touch display in `Samples~/StageTestHarness/AsparagusStageTestPanel.cs`.
+- EditMode regression tests verifying genuine 36-byte native `'TOUC'` `StateEvent`s (single-touch, multi-touch, and single-frame sub-frame bursts with `disableRedundantEventsMerging = true`), `DeltaStateEvent`s, live `TouchMode` syncing, and cumulative `SessionTouchSamples`.
+
 ## [1.2.0] - 2026-11-27
 
 ### Added

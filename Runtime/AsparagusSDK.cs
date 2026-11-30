@@ -14,7 +14,7 @@ namespace Asparagus.Sdk
     /// </summary>
     public static class AsparagusSDK
     {
-        public static readonly SdkVersion SdkVersion = new SdkVersion(1, 2, 0);
+        public static readonly SdkVersion SdkVersion = new SdkVersion(1, 2, 1);
 
         private sealed class StaticEventSink : IEventSink
         {

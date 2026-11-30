@@ -15,7 +15,7 @@ namespace Asparagus.Sdk.Internal.Runtime
 {
     public sealed class AsparagusRuntimeOptions
     {
-        public SdkVersion SdkVersion = new SdkVersion(1, 2, 0);
+        public SdkVersion SdkVersion = new SdkVersion(1, 2, 1);
         public string StorageBaseDirectory;
         public IClockSource ClockSource;
         public IHttpTransport HttpTransport;
@@ -1331,7 +1331,8 @@ namespace Asparagus.Sdk.Internal.Runtime
                     historyCollectedSecondsBefore: displayHistory.CollectedSecondsBefore,
                     historyLongestSessionSecondsBefore: displayHistory.LongestSessionSecondsBefore,
                     activeEnvironment: activeEnv,
-                    controlPlaneBaseUrl: controlPlaneUrl);
+                    controlPlaneBaseUrl: controlPlaneUrl,
+                    sessionTouchSamples: _touchAggregator.SessionTouchSampleCount);
             }
             catch
             {
@@ -1719,6 +1720,12 @@ namespace Asparagus.Sdk.Internal.Runtime
 
             if (_touchSource != null && _touchSource.IsRunning)
             {
+                TouchMode currentTouchMode = _touchSource.CurrentTouchMode;
+                if (currentTouchMode != TouchMode.Unspecified)
+                {
+                    _touchAggregator.TouchMode = currentTouchMode;
+                }
+
                 _touchSource.DrainSamples(_touchDrainAdapter, unityUs);
                 while (_touchSource.TryConsumeOverflowGap(out GapRecord touchGap))
                 {

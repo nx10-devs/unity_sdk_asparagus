@@ -5,6 +5,9 @@ using Asparagus.Sdk;
 using Asparagus.Sdk.Contracts;
 using Asparagus.Sdk.Internal.Capture;
 using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 namespace Asparagus.Sdk.Samples
 {
@@ -31,6 +34,10 @@ namespace Asparagus.Sdk.Samples
         private AsparagusConfiguration _runtimeConfig = new AsparagusConfiguration();
         private string _configSourceLabel = string.Empty;
         private bool _demoModeOverride;
+#if ENABLE_INPUT_SYSTEM
+        private bool _hasSavedMergingSetting;
+        private bool _originalDisableMerging;
+#endif
 
         private bool _touchPaused;
         private bool _popupSpanOpen;
@@ -66,7 +73,38 @@ namespace Asparagus.Sdk.Samples
             _demoModeOverride = _runtimeConfig.DemoMode;
             AsparagusSDK.Configure(_runtimeConfig);
 
+#if ENABLE_INPUT_SYSTEM
+            try
+            {
+                InputSettings inputSettings = InputSystem.settings;
+                if (inputSettings != null)
+                {
+                    _originalDisableMerging = inputSettings.disableRedundantEventsMerging;
+                    _hasSavedMergingSetting = true;
+                }
+            }
+            catch
+            {
+            }
+#endif
+
             AppendLog("Ready (" + _configSourceLabel + "). Click Start Session.");
+        }
+
+        private void OnDestroy()
+        {
+#if ENABLE_INPUT_SYSTEM
+            try
+            {
+                if (_hasSavedMergingSetting && InputSystem.settings != null)
+                {
+                    InputSystem.settings.disableRedundantEventsMerging = _originalDisableMerging;
+                }
+            }
+            catch
+            {
+            }
+#endif
         }
 
         private void Start()
@@ -147,6 +185,28 @@ namespace Asparagus.Sdk.Samples
                 _runtimeConfig.DemoMode = _demoModeOverride;
                 AsparagusSDK.Configure(_runtimeConfig);
             }
+
+#if ENABLE_INPUT_SYSTEM
+            try
+            {
+                InputSettings inputSettings = InputSystem.settings;
+                if (inputSettings != null)
+                {
+                    bool currentDisableMerging = inputSettings.disableRedundantEventsMerging;
+                    bool nextDisableMerging = GUILayout.Toggle(
+                        currentDisableMerging,
+                        "Demo App Test Toggle: Disable InputSystem Event Merging (TOUCH_MODE_EVENTS — full hardware touch rate independent of FPS)");
+                    if (nextDisableMerging != currentDisableMerging)
+                    {
+                        inputSettings.disableRedundantEventsMerging = nextDisableMerging;
+                        AppendLog("InputSystem.settings.disableRedundantEventsMerging = " + nextDisableMerging + ".");
+                    }
+                }
+            }
+            catch
+            {
+            }
+#endif
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Start Session"))
@@ -353,7 +413,7 @@ namespace Asparagus.Sdk.Samples
                 + " | TouchMode: " + s.ActiveTouchMode);
             GUILayout.Label(
                 "Window Motion (Bounded/Total): " + s.WindowBoundedMotionSamples + " / " + s.WindowTotalMotionSamples
-                + " | Touch (Contacts/Samples): " + s.WindowTouchContacts + " / " + s.WindowTouchSamples);
+                + " | Touch (Win Contacts/Samples | Sess Samples): " + s.WindowTouchContacts + " / " + s.WindowTouchSamples + " | " + s.SessionTouchSamples);
             GUILayout.Label(
                 "Events: " + s.WindowEvents
                 + " | StateVer: " + s.CurrentStateVersion
@@ -405,7 +465,7 @@ namespace Asparagus.Sdk.Samples
                 float az = 1.0f + 0.005f * Mathf.Sin(t * 12.56637f);
 
                 AsparagusSDK.InjectSimulatedMotionSample(new RawMotionSample(
-                    Sensor.Accelerometer,
+                    Asparagus.Sdk.Contracts.Sensor.Accelerometer,
                     CaptureSource.UnityEvents,
                     FallbackReason.Unspecified,
                     Clock.Unity,
@@ -416,7 +476,7 @@ namespace Asparagus.Sdk.Samples
                     az));
 
                 AsparagusSDK.InjectSimulatedMotionSample(new RawMotionSample(
-                    Sensor.Gyroscope,
+                    Asparagus.Sdk.Contracts.Sensor.Gyroscope,
                     CaptureSource.UnityEvents,
                     FallbackReason.Unspecified,
                     Clock.Unity,
@@ -432,7 +492,7 @@ namespace Asparagus.Sdk.Samples
             {
                 long tsUs = baseUs + i * 100000L;
                 AsparagusSDK.InjectSimulatedMotionSample(new RawMotionSample(
-                    Sensor.Gravity,
+                    Asparagus.Sdk.Contracts.Sensor.Gravity,
                     CaptureSource.UnityEvents,
                     FallbackReason.Unspecified,
                     Clock.Unity,
@@ -443,7 +503,7 @@ namespace Asparagus.Sdk.Samples
                     1.0f));
 
                 AsparagusSDK.InjectSimulatedMotionSample(new RawMotionSample(
-                    Sensor.Magnetometer,
+                    Asparagus.Sdk.Contracts.Sensor.Magnetometer,
                     CaptureSource.UnityEvents,
                     FallbackReason.Unspecified,
                     Clock.Unity,
