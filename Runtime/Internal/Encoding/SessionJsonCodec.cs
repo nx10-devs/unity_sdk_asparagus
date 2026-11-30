@@ -492,6 +492,135 @@ namespace Asparagus.Sdk.Internal.Encoding
             }
         }
 
+        /// <summary>
+        /// Serializes a typed GDPR / personal data compliance request body using ISO-8601 UTC timestamp
+        /// and the caller's exact <paramref name="dryRun"/> flag.
+        /// </summary>
+        public static string SerializeComplianceRequest(long utcMs, bool dryRun)
+        {
+            string isoUtc = DateTimeOffset.FromUnixTimeMilliseconds(utcMs)
+                .ToUniversalTime()
+                .ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+            return "{\"datetimeRequested\":\"" + isoUtc + "\",\"dryRun\":" + (dryRun ? "true" : "false") + "}";
+        }
+
+        /// <summary>
+        /// Fault-contained extraction of <c>requestUrl</c> / <c>request_url</c> from a compliance
+        /// 2xx JSON response body (either top-level or nested under <c>"data"</c>).
+        /// </summary>
+        public static bool TryExtractComplianceRequestUrl(string json, out string requestUrl)
+        {
+            requestUrl = string.Empty;
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                return false;
+            }
+
+            try
+            {
+                JsonReader reader = new JsonReader(json);
+                reader.SkipWhitespace();
+                if (!TryReadComplianceUrlFromObject(ref reader, allowDataNesting: true, out string found)
+                    || string.IsNullOrEmpty(found))
+                {
+                    return false;
+                }
+
+                requestUrl = found;
+                return true;
+            }
+            catch
+            {
+                requestUrl = string.Empty;
+                return false;
+            }
+        }
+
+        private static bool TryReadComplianceUrlFromObject(
+            ref JsonReader reader,
+            bool allowDataNesting,
+            out string requestUrl)
+        {
+            requestUrl = string.Empty;
+            if (!reader.TryConsumeChar('{'))
+            {
+                return false;
+            }
+
+            reader.SkipWhitespace();
+            if (reader.TryConsumeChar('}'))
+            {
+                return false;
+            }
+
+            while (true)
+            {
+                reader.SkipWhitespace();
+                if (!reader.TryReadString(out string key))
+                {
+                    return false;
+                }
+
+                reader.SkipWhitespace();
+                if (!reader.TryConsumeChar(':'))
+                {
+                    return false;
+                }
+
+                reader.SkipWhitespace();
+                if (key == "requestUrl" || key == "request_url")
+                {
+                    if (!TryReadNullableString(ref reader, out string urlVal))
+                    {
+                        return false;
+                    }
+                    if (!string.IsNullOrEmpty(urlVal) && string.IsNullOrEmpty(requestUrl))
+                    {
+                        requestUrl = urlVal;
+                    }
+                }
+                else if (allowDataNesting && key == "data")
+                {
+                    if (reader.PeekChar() == '{')
+                    {
+                        if (TryReadComplianceUrlFromObject(ref reader, allowDataNesting: false, out string nestedUrl)
+                            && !string.IsNullOrEmpty(nestedUrl)
+                            && string.IsNullOrEmpty(requestUrl))
+                        {
+                            requestUrl = nestedUrl;
+                        }
+                    }
+                    else
+                    {
+                        if (!reader.TrySkipValue(1))
+                        {
+                            return false;
+                        }
+                    }
+                }
+                else
+                {
+                    if (!reader.TrySkipValue(1))
+                    {
+                        return false;
+                    }
+                }
+
+                reader.SkipWhitespace();
+                if (reader.TryConsumeChar(','))
+                {
+                    continue;
+                }
+
+                if (reader.TryConsumeChar('}'))
+                {
+                    return !string.IsNullOrEmpty(requestUrl);
+                }
+
+                return false;
+            }
+        }
+
         private static bool TryReadErrorsArray(ref JsonReader reader, List<string> errors)
         {
             if (!reader.TryConsumeChar('['))

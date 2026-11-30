@@ -86,6 +86,11 @@ namespace Asparagus.Sdk
             return StartSessionFromConfig();
         }
 
+        public static bool StartSession(Action<SessionStartResult> onCompleted)
+        {
+            return StartSessionFromConfig(onCompleted: onCompleted);
+        }
+
         public static bool StartSession(
             bool demo,
             IReadOnlyDictionary<string, Value> sessionProperties = null,
@@ -99,7 +104,8 @@ namespace Asparagus.Sdk
             IReadOnlyDictionary<string, Value> sessionProperties = null,
             string appVersion = null,
             string buildNumber = null,
-            bool? demo = null)
+            bool? demo = null,
+            Action<SessionStartResult> onCompleted = null)
         {
             try
             {
@@ -107,16 +113,35 @@ namespace Asparagus.Sdk
                 AsparagusRuntime rt = EnsureRuntime();
                 if (rt == null)
                 {
+                    SafeInvokeSessionStartCallback(onCompleted, new SessionStartResult(
+                        false, false, 0L, string.Empty, string.Empty, AsparagusEnvironment.Staging, "SDK runtime unavailable."));
                     return false;
                 }
 
                 rt.Configure(activeConfig);
-                return rt.StartSessionFromConfig(sessionProperties, appVersion, buildNumber, demo);
+                return rt.StartSessionFromConfig(sessionProperties, appVersion, buildNumber, demo, onCompleted);
             }
             catch
             {
+                SafeInvokeSessionStartCallback(onCompleted, new SessionStartResult(
+                    false, false, 0L, string.Empty, string.Empty, AsparagusEnvironment.Staging, "Unexpected error starting session."));
                 return false;
             }
+        }
+
+        public static bool StartSession(
+            AsparagusEnvironment environment,
+            string apiKey,
+            Action<SessionStartResult> onCompleted)
+        {
+            return StartSession(
+                AsparagusEndpoints.GetControlPlaneBaseUrl(environment),
+                apiKey,
+                null,
+                null,
+                null,
+                false,
+                onCompleted);
         }
 
         public static bool StartSession(
@@ -125,7 +150,8 @@ namespace Asparagus.Sdk
             IReadOnlyDictionary<string, Value> sessionProperties = null,
             string appVersion = null,
             string buildNumber = null,
-            bool demo = false)
+            bool demo = false,
+            Action<SessionStartResult> onCompleted = null)
         {
             return StartSession(
                 AsparagusEndpoints.GetControlPlaneBaseUrl(environment),
@@ -133,7 +159,8 @@ namespace Asparagus.Sdk
                 sessionProperties,
                 appVersion,
                 buildNumber,
-                demo);
+                demo,
+                onCompleted);
         }
 
         public static bool StartSession(
@@ -158,15 +185,29 @@ namespace Asparagus.Sdk
             IReadOnlyDictionary<string, Value> sessionProperties = null,
             string appVersion = null,
             string buildNumber = null,
-            bool demo = false)
+            bool demo = false,
+            Action<SessionStartResult> onCompleted = null)
         {
             try
             {
                 AsparagusRuntime rt = EnsureRuntime();
-                return rt != null && rt.StartSession(controlPlaneBaseUrl, apiKey, sessionProperties, appVersion, buildNumber, demo);
+                if (rt == null)
+                {
+                    SafeInvokeSessionStartCallback(onCompleted, new SessionStartResult(
+                        false, false, 0L, string.Empty, string.Empty,
+                        AsparagusEndpoints.ClassifyEnvironment(controlPlaneBaseUrl),
+                        "SDK runtime unavailable."));
+                    return false;
+                }
+
+                return rt.StartSession(controlPlaneBaseUrl, apiKey, sessionProperties, appVersion, buildNumber, demo, onCompleted);
             }
             catch
             {
+                SafeInvokeSessionStartCallback(onCompleted, new SessionStartResult(
+                    false, false, 0L, string.Empty, string.Empty,
+                    AsparagusEndpoints.ClassifyEnvironment(controlPlaneBaseUrl),
+                    "Unexpected error starting session."));
                 return false;
             }
         }
@@ -385,6 +426,25 @@ namespace Asparagus.Sdk
             }
         }
 
+        public static void PersonalDataRequested(bool dryRun, Action<bool, long, string> callback)
+        {
+            try
+            {
+                AsparagusRuntime rt = GetRuntimeOrNull();
+                if (rt != null)
+                {
+                    rt.PersonalDataRequested(dryRun, callback);
+                }
+                else
+                {
+                    callback?.Invoke(false, 0L, string.Empty);
+                }
+            }
+            catch
+            {
+            }
+        }
+
         public static void PersonalDataDeletionRequested(string jsonBody, Action<bool, long> callback)
         {
             try
@@ -393,6 +453,25 @@ namespace Asparagus.Sdk
                 if (rt != null)
                 {
                     rt.PersonalDataDeletionRequested(jsonBody, callback);
+                }
+                else
+                {
+                    callback?.Invoke(false, 0L);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        public static void PersonalDataDeletionRequested(bool dryRun, Action<bool, long> callback)
+        {
+            try
+            {
+                AsparagusRuntime rt = GetRuntimeOrNull();
+                if (rt != null)
+                {
+                    rt.PersonalDataDeletionRequested(dryRun, callback);
                 }
                 else
                 {
@@ -528,6 +607,32 @@ namespace Asparagus.Sdk
             }
         }
 
+        public static bool ShouldShowAd(double cutoff = 0.5)
+        {
+            try
+            {
+                return GetAdPropensity().IsAboveCutoff(cutoff);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool ShouldShowAd(double cutoff, out AdPropensityResult result)
+        {
+            try
+            {
+                result = GetAdPropensity();
+                return result.IsAboveCutoff(cutoff);
+            }
+            catch
+            {
+                result = AdPropensityResult.NotPermitted();
+                return false;
+            }
+        }
+
         public static AdPropensityFeatures GetAdPropensityFeatures()
         {
             try
@@ -604,6 +709,22 @@ namespace Asparagus.Sdk
                     }
                 }
 #endif
+            }
+            catch
+            {
+            }
+        }
+
+        private static void SafeInvokeSessionStartCallback(Action<SessionStartResult> callback, in SessionStartResult result)
+        {
+            if (callback == null)
+            {
+                return;
+            }
+
+            try
+            {
+                callback(result);
             }
             catch
             {

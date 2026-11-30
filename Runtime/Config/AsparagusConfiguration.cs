@@ -3,8 +3,8 @@ using System;
 namespace Asparagus.Sdk
 {
     /// <summary>
-    /// Pure-C# configuration holding both Staging and Production deployment API keys,
-    /// environment selection mode, and default demo flag.
+    /// Pure-C# configuration holding Staging and Production deployment API keys,
+    /// per-build-context environment routing, developer logging settings, and default demo flag.
     /// </summary>
     public sealed class AsparagusConfiguration
     {
@@ -13,22 +13,34 @@ namespace Asparagus.Sdk
         public const string FallbackApiKeyEnvVar = "ASPARAGUS_API_KEY";
 
         public AsparagusEnvironmentMode EnvironmentMode = AsparagusEnvironmentMode.Automatic;
+        public AsparagusEnvironment EditorEnvironment = AsparagusEnvironment.Staging;
+        public AsparagusEnvironment DevelopmentBuildEnvironment = AsparagusEnvironment.Staging;
+        public AsparagusEnvironment ReleaseBuildEnvironment = AsparagusEnvironment.Production;
+
         public string StagingApiKey = string.Empty;
         public string ProductionApiKey = string.Empty;
         public bool DemoMode = false;
+
+        public AsparagusLogLevel DeveloperLogLevel = AsparagusLogLevel.Warnings;
+        public bool LogInReleaseBuilds = false;
 
         public AsparagusConfiguration Clone()
         {
             return new AsparagusConfiguration
             {
                 EnvironmentMode = EnvironmentMode,
+                EditorEnvironment = EditorEnvironment,
+                DevelopmentBuildEnvironment = DevelopmentBuildEnvironment,
+                ReleaseBuildEnvironment = ReleaseBuildEnvironment,
                 StagingApiKey = StagingApiKey ?? string.Empty,
                 ProductionApiKey = ProductionApiKey ?? string.Empty,
-                DemoMode = DemoMode
+                DemoMode = DemoMode,
+                DeveloperLogLevel = DeveloperLogLevel,
+                LogInReleaseBuilds = LogInReleaseBuilds
             };
         }
 
-        public AsparagusEnvironment ResolveEnvironment(bool isEditorOrDevelopmentBuild)
+        public AsparagusEnvironment ResolveEnvironment(AsparagusBuildContext buildContext)
         {
             switch (EnvironmentMode)
             {
@@ -37,15 +49,46 @@ namespace Asparagus.Sdk
                 case AsparagusEnvironmentMode.Production:
                     return AsparagusEnvironment.Production;
                 default:
-                    return isEditorOrDevelopmentBuild
-                        ? AsparagusEnvironment.Staging
-                        : AsparagusEnvironment.Production;
+                    switch (buildContext)
+                    {
+                        case AsparagusBuildContext.UnityEditor:
+                            return EditorEnvironment;
+                        case AsparagusBuildContext.DevelopmentBuild:
+                            return DevelopmentBuildEnvironment;
+                        default:
+                            return ReleaseBuildEnvironment;
+                    }
             }
+        }
+
+        public AsparagusEnvironment ResolveEnvironment(bool isEditor, bool isDevelopmentBuild)
+        {
+            AsparagusBuildContext context = isEditor
+                ? AsparagusBuildContext.UnityEditor
+                : (isDevelopmentBuild ? AsparagusBuildContext.DevelopmentBuild : AsparagusBuildContext.ReleaseBuild);
+            return ResolveEnvironment(context);
+        }
+
+        public AsparagusEnvironment ResolveEnvironment(bool isEditorOrDevelopmentBuild)
+        {
+            return ResolveEnvironment(
+                isEditor: isEditorOrDevelopmentBuild,
+                isDevelopmentBuild: isEditorOrDevelopmentBuild);
+        }
+
+        public string ResolveControlPlaneBaseUrl(AsparagusBuildContext buildContext)
+        {
+            return AsparagusEndpoints.GetControlPlaneBaseUrl(ResolveEnvironment(buildContext));
         }
 
         public string ResolveControlPlaneBaseUrl(bool isEditorOrDevelopmentBuild)
         {
             return AsparagusEndpoints.GetControlPlaneBaseUrl(ResolveEnvironment(isEditorOrDevelopmentBuild));
+        }
+
+        public string ResolveApiKey(AsparagusBuildContext buildContext, Func<string, string> envReader = null)
+        {
+            return ResolveApiKeyForEnvironment(ResolveEnvironment(buildContext), envReader);
         }
 
         public string ResolveApiKey(bool isEditorOrDevelopmentBuild, Func<string, string> envReader = null)

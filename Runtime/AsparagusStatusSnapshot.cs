@@ -55,6 +55,10 @@ namespace Asparagus.Sdk
         public readonly bool HasMedianEventAddPerMinute;
         public readonly double MedianEventAddPerMinute;
 
+        public readonly bool HasActiveSession;
+        public readonly bool HasBatchEndpoint;
+        public readonly string LastStatusDetail;
+
         public AsparagusStatusSnapshot(
             bool isInitialized,
             bool isSessionActive,
@@ -96,7 +100,10 @@ namespace Asparagus.Sdk
             bool hasMedianActiveSeconds = false,
             double medianActiveSeconds = 0d,
             bool hasMedianEventAddPerMinute = false,
-            double medianEventAddPerMinute = 0d)
+            double medianEventAddPerMinute = 0d,
+            bool hasActiveSession = false,
+            bool hasBatchEndpoint = false,
+            string lastStatusDetail = null)
         {
             IsInitialized = isInitialized;
             IsSessionActive = isSessionActive;
@@ -145,6 +152,10 @@ namespace Asparagus.Sdk
             MedianActiveSeconds = hasMedianActiveSeconds ? medianActiveSeconds : 0d;
             HasMedianEventAddPerMinute = hasMedianEventAddPerMinute;
             MedianEventAddPerMinute = hasMedianEventAddPerMinute ? medianEventAddPerMinute : 0d;
+
+            HasActiveSession = hasActiveSession;
+            HasBatchEndpoint = hasBatchEndpoint;
+            LastStatusDetail = lastStatusDetail ?? string.Empty;
         }
     }
 }

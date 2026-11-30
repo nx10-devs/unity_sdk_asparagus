@@ -18,7 +18,9 @@ namespace Asparagus.Sdk
     public enum AsparagusEnvironmentMode : byte
     {
         /// <summary>
-        /// Uses Staging in the Unity Editor and Development Builds, and Production in non-development Release builds.
+        /// Uses the per-build-context routing targets (<see cref="AsparagusConfiguration.EditorEnvironment"/>,
+        /// <see cref="AsparagusConfiguration.DevelopmentBuildEnvironment"/>, and
+        /// <see cref="AsparagusConfiguration.ReleaseBuildEnvironment"/>).
         /// </summary>
         Automatic = 0,
 
@@ -31,6 +33,26 @@ namespace Asparagus.Sdk
         /// Always targets Production (<c>https://control-plane.affectstack.com</c>).
         /// </summary>
         Production = 2
+    }
+
+    /// <summary>
+    /// Runtime build context used by <see cref="AsparagusEnvironmentMode.Automatic"/> and developer logging.
+    /// </summary>
+    public enum AsparagusBuildContext : byte
+    {
+        UnityEditor = 0,
+        DevelopmentBuild = 1,
+        ReleaseBuild = 2
+    }
+
+    /// <summary>
+    /// Controls developer-facing console diagnostics emitted by the SDK.
+    /// </summary>
+    public enum AsparagusLogLevel : byte
+    {
+        None = 0,
+        Warnings = 1,
+        Verbose = 2
     }
 
     /// <summary>

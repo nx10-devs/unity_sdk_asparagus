@@ -14,8 +14,17 @@ namespace Asparagus.Sdk
         public const string ResourceName = "AsparagusConfig";
 
         [Header("Environment Selection")]
-        [Tooltip("Automatic uses Staging in the Unity Editor & Development Builds, and Production in Release builds.")]
+        [Tooltip("Automatic routes per build context (Unity Editor, Development Builds, Release Builds).")]
         [SerializeField] private AsparagusEnvironmentMode _environmentMode = AsparagusEnvironmentMode.Automatic;
+
+        [Tooltip("Target environment when running inside the Unity Editor (used when Environment Mode is Automatic).")]
+        [SerializeField] private AsparagusEnvironment _editorEnvironment = AsparagusEnvironment.Staging;
+
+        [Tooltip("Target environment in Development player builds (used when Environment Mode is Automatic).")]
+        [SerializeField] private AsparagusEnvironment _developmentBuildEnvironment = AsparagusEnvironment.Staging;
+
+        [Tooltip("Target environment in non-development Release player builds (used when Environment Mode is Automatic).")]
+        [SerializeField] private AsparagusEnvironment _releaseBuildEnvironment = AsparagusEnvironment.Production;
 
         [Header("Deployment API Keys")]
         [Tooltip("API key used when the active environment resolves to Staging (https://control-plane.affectstack-stage.com).")]
@@ -28,9 +37,31 @@ namespace Asparagus.Sdk
         [Tooltip("When enabled, StartSession() sends demo=true unless overridden in code.")]
         [SerializeField] private bool _demoMode = false;
 
+        [Header("Developer Console Logging")]
+        [Tooltip("Controls [Asparagus SDK] console logs in Editor and Development builds.")]
+        [SerializeField] private AsparagusLogLevel _developerLogLevel = AsparagusLogLevel.Warnings;
+
+        [Tooltip("When false (default), developer console logs are suppressed in Release player builds.")]
+        [SerializeField] private bool _logInReleaseBuilds = false;
+
         public AsparagusEnvironmentMode EnvironmentMode
         {
             get { return _environmentMode; }
+        }
+
+        public AsparagusEnvironment EditorEnvironment
+        {
+            get { return _editorEnvironment; }
+        }
+
+        public AsparagusEnvironment DevelopmentBuildEnvironment
+        {
+            get { return _developmentBuildEnvironment; }
+        }
+
+        public AsparagusEnvironment ReleaseBuildEnvironment
+        {
+            get { return _releaseBuildEnvironment; }
         }
 
         public string StagingApiKey
@@ -48,14 +79,29 @@ namespace Asparagus.Sdk
             get { return _demoMode; }
         }
 
+        public AsparagusLogLevel DeveloperLogLevel
+        {
+            get { return _developerLogLevel; }
+        }
+
+        public bool LogInReleaseBuilds
+        {
+            get { return _logInReleaseBuilds; }
+        }
+
         public AsparagusConfiguration ToConfiguration()
         {
             return new AsparagusConfiguration
             {
                 EnvironmentMode = _environmentMode,
+                EditorEnvironment = _editorEnvironment,
+                DevelopmentBuildEnvironment = _developmentBuildEnvironment,
+                ReleaseBuildEnvironment = _releaseBuildEnvironment,
                 StagingApiKey = _stagingApiKey ?? string.Empty,
                 ProductionApiKey = _productionApiKey ?? string.Empty,
-                DemoMode = _demoMode
+                DemoMode = _demoMode,
+                DeveloperLogLevel = _developerLogLevel,
+                LogInReleaseBuilds = _logInReleaseBuilds
             };
         }
 

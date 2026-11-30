@@ -59,9 +59,15 @@ namespace Asparagus.Sdk.Internal.Network
         private long _nextSessionRetrySteadyMs;
         private long _nextUploadRetrySteadyMs;
 
+        private string _lastStatusDetail = string.Empty;
+        private Action<SessionStartResult> _pendingStartCallback;
+        private uint _pendingStartCallbackGeneration;
+        private AsparagusEnvironment _pendingStartCallbackEnv;
+
         public Func<CollectionHistory> HistoryProvider;
         public Action OnBeforeSessionActivated;
         public Action<SessionStartResponse, uint> OnSessionStarted;
+        public Action<long, string> OnSessionStartRefused;
         public Action OnStageTokenRejected;
 
         public AsparagusTransportCoordinator(
@@ -146,7 +152,15 @@ namespace Asparagus.Sdk.Internal.Network
             get { return _sessionRetryAttempt; }
         }
 
-        public bool StartSessionViaControlPlane(string controlPlaneBaseUrl, SessionStartRequest request)
+        public string LastStatusDetail
+        {
+            get { return _lastStatusDetail; }
+        }
+
+        public bool StartSessionViaControlPlane(
+            string controlPlaneBaseUrl,
+            SessionStartRequest request,
+            Action<SessionStartResult> onCompleted = null)
         {
             try
             {
@@ -169,6 +183,10 @@ namespace Asparagus.Sdk.Internal.Network
                 _sessionGeneration++;
                 _sessionRequestInFlight = false;
                 _lastTickSteadyMs = _clockSource.SteadyTimeUs / 1000L;
+                _lastStatusDetail = string.Empty;
+                _pendingStartCallback = onCompleted;
+                _pendingStartCallbackGeneration = _sessionGeneration;
+                _pendingStartCallbackEnv = AsparagusEndpoints.ClassifyEnvironment(_controlPlaneBaseUrl);
                 _worker.SetCanAcceptImmediateUpload(false);
 
                 if (!_worker.IsStartupLoadComplete)
@@ -262,10 +280,12 @@ namespace Asparagus.Sdk.Internal.Network
             _sessionGeneration++;
             _sessionRequestInFlight = false;
             _pendingDeferredSessionStart = false;
+            _pendingStartCallback = null;
             _isCollectingEnabled = false;
             if (!_isRefusedForAppRun)
             {
                 _state = TransportState.Idle;
+                _lastStatusDetail = string.Empty;
             }
             UpdateWorkerImmediateUploadFlag(_lastTickSteadyMs);
         }
@@ -357,28 +377,90 @@ namespace Asparagus.Sdk.Internal.Network
 
         public void SendPersonalDataAccessRequest(string jsonBody, Action<bool, long> callback)
         {
-            string url = string.Empty;
-            if (_activeResponse != null)
-            {
-                if (!_activeResponse.TryGetEndpointUrl(NamedEndpoint.AccessRequestName, NamedEndpoint.Version1, out url))
-                {
-                    url = _activeResponse.AccessRequestEndpoint;
-                }
-            }
+            string url = ResolveAccessRequestUrl();
             SendCompliancePost(url, jsonBody, callback);
+        }
+
+        public void SendPersonalDataAccessRequest(string jsonBody, Action<bool, long, string> callback)
+        {
+            string url = ResolveAccessRequestUrl();
+            SendCompliancePostWithUrl(url, jsonBody, callback);
         }
 
         public void SendPersonalDataForgetRequest(string jsonBody, Action<bool, long> callback)
         {
-            string url = string.Empty;
-            if (_activeResponse != null)
-            {
-                if (!_activeResponse.TryGetEndpointUrl(NamedEndpoint.ForgetRequestName, NamedEndpoint.Version1, out url))
-                {
-                    url = _activeResponse.ForgetRequestEndpoint;
-                }
-            }
+            string url = ResolveForgetRequestUrl();
             SendCompliancePost(url, jsonBody, callback);
+        }
+
+        private string ResolveAccessRequestUrl()
+        {
+            if (_activeResponse == null)
+            {
+                return string.Empty;
+            }
+
+            if (_activeResponse.TryGetEndpointUrl(NamedEndpoint.AccessRequestName, NamedEndpoint.Version1, out string url))
+            {
+                return url;
+            }
+
+            return _activeResponse.AccessRequestEndpoint;
+        }
+
+        private string ResolveForgetRequestUrl()
+        {
+            if (_activeResponse == null)
+            {
+                return string.Empty;
+            }
+
+            if (_activeResponse.TryGetEndpointUrl(NamedEndpoint.ForgetRequestName, NamedEndpoint.Version1, out string url))
+            {
+                return url;
+            }
+
+            return _activeResponse.ForgetRequestEndpoint;
+        }
+
+        private void SendCompliancePostWithUrl(string url, string jsonBody, Action<bool, long, string> callback)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(url) || _activeResponse == null || string.IsNullOrEmpty(_activeResponse.Token))
+                {
+                    SafeInvokeComplianceWithUrl(callback, false, 0L, string.Empty);
+                    return;
+                }
+
+                byte[] body = string.IsNullOrEmpty(jsonBody)
+                    ? System.Text.Encoding.UTF8.GetBytes("{}")
+                    : System.Text.Encoding.UTF8.GetBytes(jsonBody);
+
+                HttpRequestSpec spec = new HttpRequestSpec(
+                    url,
+                    _activeResponse.Token,
+                    ContentTypeJson,
+                    null,
+                    body,
+                    body.Length);
+
+                _httpTransport.StartPost(in spec, result =>
+                {
+                    bool ok = result.StatusCode >= 200L && result.StatusCode < 300L;
+                    string requestUrl = string.Empty;
+                    if (ok && result.Body != null && result.BodyLength > 0)
+                    {
+                        string respJson = System.Text.Encoding.UTF8.GetString(result.Body, 0, result.BodyLength);
+                        SessionJsonCodec.TryExtractComplianceRequestUrl(respJson, out requestUrl);
+                    }
+                    SafeInvokeComplianceWithUrl(callback, ok, result.StatusCode, requestUrl);
+                });
+            }
+            catch
+            {
+                SafeInvokeComplianceWithUrl(callback, false, 0L, string.Empty);
+            }
         }
 
         private void SendCompliancePost(string url, string jsonBody, Action<bool, long> callback)
@@ -435,8 +517,9 @@ namespace Asparagus.Sdk.Internal.Network
 
             if (!SessionJsonCodec.TrySerializeSessionStartRequest(_lastStartRequest, out string json, out string err))
             {
-                RecordWarning("session_start_serialize_failed", err ?? "Failed to serialize SessionStartRequest.");
-                MarkRefusedForAppRun();
+                string detail = err ?? "Failed to serialize SessionStartRequest.";
+                RecordWarning("session_start_serialize_failed", detail);
+                HandlePermanentSessionStartRefusal(0L, detail, "Refused (serialize failed)");
                 return;
             }
 
@@ -478,8 +561,9 @@ namespace Asparagus.Sdk.Internal.Network
                         return;
                     }
 
-                    RecordWarning("session_start_invalid_200", parseErr ?? "Session start 200 returned error or malformed JSON.");
-                    MarkRefusedForAppRun();
+                    string parseDetail = parseErr ?? "Session start 200 returned error or malformed JSON.";
+                    RecordWarning("session_start_invalid_200", parseDetail);
+                    HandlePermanentSessionStartRefusal(200L, parseDetail, "Refused (invalid 200 JSON)");
                     return;
                 }
 
@@ -494,12 +578,16 @@ namespace Asparagus.Sdk.Internal.Network
                         SessionSettings.DefaultRetryFirstWaitMs,
                         SessionSettings.DefaultRetryLongestWaitMs);
                     _nextSessionRetrySteadyMs = _lastTickSteadyMs + waitMs;
+                    _lastStatusDetail = "Waiting retry #" + _sessionRetryAttempt;
                     return;
                 }
 
                 // Any other status (400, 401, 403, 404, etc.): refused for this app run.
+                string refusedDetail = !string.IsNullOrEmpty(result.ErrorMessage)
+                    ? result.ErrorMessage
+                    : ("HTTP " + result.StatusCode);
                 RecordWarning("session_start_refused_" + result.StatusCode, "Session start refused with HTTP " + result.StatusCode);
-                MarkRefusedForAppRun();
+                HandlePermanentSessionStartRefusal(result.StatusCode, refusedDetail, "Refused (HTTP " + result.StatusCode + ")");
             }
             catch (Exception ex)
             {
@@ -511,7 +599,34 @@ namespace Asparagus.Sdk.Internal.Network
                     SessionSettings.DefaultRetryFirstWaitMs,
                     SessionSettings.DefaultRetryLongestWaitMs);
                 _nextSessionRetrySteadyMs = _lastTickSteadyMs + waitMs;
+                _lastStatusDetail = "Waiting retry #" + _sessionRetryAttempt;
             }
+        }
+
+        private void HandlePermanentSessionStartRefusal(long statusCode, string detail, string statusSummary)
+        {
+            _lastStatusDetail = statusSummary ?? ("Refused (HTTP " + statusCode + ")");
+            MarkRefusedForAppRun();
+
+            if (OnSessionStartRefused != null)
+            {
+                try
+                {
+                    OnSessionStartRefused(statusCode, detail ?? string.Empty);
+                }
+                catch
+                {
+                }
+            }
+
+            InvokeAndClearPendingStartCallback(new SessionStartResult(
+                succeeded: false,
+                isCollecting: false,
+                statusCode: statusCode,
+                sessionId: string.Empty,
+                settingsLabel: string.Empty,
+                environment: _pendingStartCallbackEnv,
+                message: detail ?? _lastStatusDetail));
         }
 
         private void ActivateSession(SessionStartResponse response, uint roundTripMs, bool isDemo)
@@ -538,6 +653,19 @@ namespace Asparagus.Sdk.Internal.Network
 
             _isCollectingEnabled = !isDemo && !string.IsNullOrEmpty(response.BatchEndpoint);
             _state = TransportState.Active;
+            if (_isCollectingEnabled)
+            {
+                _lastStatusDetail = string.Empty;
+            }
+            else if (isDemo)
+            {
+                _lastStatusDetail = "Demo session (no collection)";
+            }
+            else
+            {
+                _lastStatusDetail = "Collection off (empty batch_endpoint)";
+            }
+
             UpdateWorkerImmediateUploadFlag(_lastTickSteadyMs);
 
             if (OnSessionStarted != null)
@@ -549,6 +677,41 @@ namespace Asparagus.Sdk.Internal.Network
                 catch
                 {
                 }
+            }
+
+            string callbackMsg = _isCollectingEnabled
+                ? "Session collecting."
+                : (isDemo
+                    ? "Demo session started (collection off)."
+                    : "Session started (collection off: empty batch_endpoint).");
+
+            InvokeAndClearPendingStartCallback(new SessionStartResult(
+                succeeded: true,
+                isCollecting: _isCollectingEnabled,
+                statusCode: 200L,
+                sessionId: response != null ? response.IdSession : string.Empty,
+                settingsLabel: response != null ? response.SettingsLabel : string.Empty,
+                environment: _pendingStartCallbackEnv,
+                message: callbackMsg));
+        }
+
+        private void InvokeAndClearPendingStartCallback(in SessionStartResult result)
+        {
+            Action<SessionStartResult> cb = _pendingStartCallback;
+            uint gen = _pendingStartCallbackGeneration;
+            _pendingStartCallback = null;
+
+            if (cb == null || gen != _sessionGeneration)
+            {
+                return;
+            }
+
+            try
+            {
+                cb(result);
+            }
+            catch
+            {
             }
         }
 
@@ -688,6 +851,12 @@ namespace Asparagus.Sdk.Internal.Network
         {
             if (callback == null) return;
             try { callback(ok, statusCode); } catch { }
+        }
+
+        private static void SafeInvokeComplianceWithUrl(Action<bool, long, string> callback, bool ok, long statusCode, string requestUrl)
+        {
+            if (callback == null) return;
+            try { callback(ok, statusCode, requestUrl ?? string.Empty); } catch { }
         }
     }
 }

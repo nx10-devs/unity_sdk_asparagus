@@ -28,6 +28,8 @@ namespace Asparagus.Sdk.Internal.Runtime
         public RetryBackoffPolicy RetryPolicy;
         public AsparagusConfiguration Configuration;
         public bool? IsEditorOrDevelopmentBuildOverride;
+        public AsparagusBuildContext? BuildContextOverride;
+        public IAsparagusLogger Logger;
         public bool RunWorkerSynchronouslyForTests;
         public bool AutoLoadDiskQueueOnStart = true;
         public IAdPropensityModelRunner ModelRunner;
@@ -158,6 +160,9 @@ namespace Asparagus.Sdk.Internal.Runtime
         private readonly object _configLock = new object();
         private AsparagusConfiguration _configuration;
         private readonly bool? _isEditorOrDevelopmentBuildOverride;
+        private readonly AsparagusBuildContext? _buildContextOverride;
+        private readonly IAsparagusLogger _logger;
+        private string _localStatusDetail = string.Empty;
 
         private DeviceMetadataSnapshot _lastDeviceMetadata;
         private string _lastControlPlaneBaseUrl = string.Empty;
@@ -206,6 +211,8 @@ namespace Asparagus.Sdk.Internal.Runtime
             _sdkVersion = opt.SdkVersion;
             _configuration = opt.Configuration != null ? opt.Configuration.Clone() : new AsparagusConfiguration();
             _isEditorOrDevelopmentBuildOverride = opt.IsEditorOrDevelopmentBuildOverride;
+            _buildContextOverride = opt.BuildContextOverride;
+            _logger = opt.Logger ?? new UnityDeveloperLogger();
 
             _clockSource = opt.ClockSource ?? new SystemClockSource();
             _sessionClock = new SessionClock(_clockSource);
@@ -290,6 +297,7 @@ namespace Asparagus.Sdk.Internal.Runtime
             _transport.HistoryProvider = GetHistoryForNextSessionStart;
             _transport.OnBeforeSessionActivated = HandleBeforeSessionActivated;
             _transport.OnSessionStarted = HandleSessionStarted;
+            _transport.OnSessionStartRefused = HandleSessionStartRefused;
 
             if (opt.AutoLoadDiskQueueOnStart)
             {
@@ -378,7 +386,29 @@ namespace Asparagus.Sdk.Internal.Runtime
                 return _isEditorOrDevelopmentBuildOverride.Value;
             }
 
+            if (_buildContextOverride.HasValue)
+            {
+                return _buildContextOverride.Value != AsparagusBuildContext.ReleaseBuild;
+            }
+
             return DetectEditorOrDevelopmentBuild();
+        }
+
+        public AsparagusBuildContext GetBuildContext()
+        {
+            if (_buildContextOverride.HasValue)
+            {
+                return _buildContextOverride.Value;
+            }
+
+            if (_isEditorOrDevelopmentBuildOverride.HasValue)
+            {
+                return _isEditorOrDevelopmentBuildOverride.Value
+                    ? AsparagusBuildContext.DevelopmentBuild
+                    : AsparagusBuildContext.ReleaseBuild;
+            }
+
+            return DetectBuildContext();
         }
 
         internal static bool DetectEditorOrDevelopmentBuild()
@@ -397,9 +427,40 @@ namespace Asparagus.Sdk.Internal.Runtime
 #endif
         }
 
+        internal static AsparagusBuildContext DetectBuildContext()
+        {
+#if UNITY_5_3_OR_NEWER
+            try
+            {
+                if (UnityEngine.Application.isEditor)
+                {
+                    return AsparagusBuildContext.UnityEditor;
+                }
+
+                if (UnityEngine.Debug.isDebugBuild)
+                {
+                    return AsparagusBuildContext.DevelopmentBuild;
+                }
+
+                return AsparagusBuildContext.ReleaseBuild;
+            }
+            catch
+            {
+                return AsparagusBuildContext.ReleaseBuild;
+            }
+#else
+            return AsparagusBuildContext.ReleaseBuild;
+#endif
+        }
+
         public bool StartSession()
         {
             return StartSessionFromConfig();
+        }
+
+        public bool StartSession(Action<SessionStartResult> onCompleted)
+        {
+            return StartSessionFromConfig(onCompleted: onCompleted);
         }
 
         public bool StartSession(
@@ -415,28 +476,49 @@ namespace Asparagus.Sdk.Internal.Runtime
             IReadOnlyDictionary<string, Value> sessionProperties = null,
             string appVersion = null,
             string buildNumber = null,
-            bool? demo = null)
+            bool? demo = null,
+            Action<SessionStartResult> onCompleted = null)
         {
             try
             {
+                AsparagusConfiguration config = GetEffectiveConfiguration();
+                AsparagusBuildContext buildContext = GetBuildContext();
+                AsparagusEnvironment env = config.ResolveEnvironment(buildContext);
+
                 if (_isShutdown)
                 {
+                    InvokeSessionStartCallback(onCompleted, new SessionStartResult(
+                        false, false, 0L, string.Empty, string.Empty, env, "SDK runtime is shut down."));
                     return false;
                 }
 
-                AsparagusConfiguration config = GetEffectiveConfiguration();
-                bool isEditorOrDev = IsEditorOrDevelopmentBuild();
-                AsparagusEnvironment env = config.ResolveEnvironment(isEditorOrDev);
                 string baseUrl = AsparagusEndpoints.GetControlPlaneBaseUrl(env);
-                string apiKey = config.ResolveApiKey(isEditorOrDev);
+                string apiKey = config.ResolveApiKey(buildContext);
                 bool effectiveDemo = demo.HasValue ? demo.Value : config.DemoMode;
 
-                return StartSession(baseUrl, apiKey, sessionProperties, appVersion, buildNumber, effectiveDemo);
+                return StartSession(baseUrl, apiKey, sessionProperties, appVersion, buildNumber, effectiveDemo, onCompleted);
             }
             catch
             {
+                InvokeSessionStartCallback(onCompleted, new SessionStartResult(
+                    false, false, 0L, string.Empty, string.Empty, AsparagusEnvironment.Staging, "Unexpected error starting session."));
                 return false;
             }
+        }
+
+        public bool StartSession(
+            AsparagusEnvironment environment,
+            string apiKey,
+            Action<SessionStartResult> onCompleted)
+        {
+            return StartSession(
+                AsparagusEndpoints.GetControlPlaneBaseUrl(environment),
+                apiKey,
+                null,
+                null,
+                null,
+                false,
+                onCompleted);
         }
 
         public bool StartSession(
@@ -445,7 +527,8 @@ namespace Asparagus.Sdk.Internal.Runtime
             IReadOnlyDictionary<string, Value> sessionProperties = null,
             string appVersion = null,
             string buildNumber = null,
-            bool demo = false)
+            bool demo = false,
+            Action<SessionStartResult> onCompleted = null)
         {
             return StartSession(
                 AsparagusEndpoints.GetControlPlaneBaseUrl(environment),
@@ -453,7 +536,8 @@ namespace Asparagus.Sdk.Internal.Runtime
                 sessionProperties,
                 appVersion,
                 buildNumber,
-                demo);
+                demo,
+                onCompleted);
         }
 
         public bool StartSession(
@@ -478,15 +562,50 @@ namespace Asparagus.Sdk.Internal.Runtime
             IReadOnlyDictionary<string, Value> sessionProperties = null,
             string appVersion = null,
             string buildNumber = null,
-            bool demo = false)
+            bool demo = false,
+            Action<SessionStartResult> onCompleted = null)
         {
+            AsparagusEnvironment targetEnv = AsparagusEndpoints.ClassifyEnvironment(controlPlaneBaseUrl);
             try
             {
-                if (_isShutdown || string.IsNullOrWhiteSpace(controlPlaneBaseUrl) || string.IsNullOrWhiteSpace(apiKey))
+                if (_isShutdown)
                 {
+                    InvokeSessionStartCallback(onCompleted, new SessionStartResult(
+                        false, false, 0L, string.Empty, string.Empty, targetEnv, "SDK runtime is shut down."));
                     return false;
                 }
 
+                if (_transport.IsRefusedForAppRun)
+                {
+                    const string refusedMsg = "StartSession ignored: session start was already refused earlier in this app run.";
+                    LogDeveloperWarning(refusedMsg);
+                    InvokeSessionStartCallback(onCompleted, new SessionStartResult(
+                        false, false, 0L, string.Empty, string.Empty, targetEnv, refusedMsg));
+                    return false;
+                }
+
+                if (string.IsNullOrWhiteSpace(controlPlaneBaseUrl))
+                {
+                    const string urlMsg = "StartSession skipped: Control Plane URL is empty.";
+                    _localStatusDetail = "Missing Control Plane URL";
+                    LogDeveloperWarning(urlMsg);
+                    InvokeSessionStartCallback(onCompleted, new SessionStartResult(
+                        false, false, 0L, string.Empty, string.Empty, targetEnv, urlMsg));
+                    return false;
+                }
+
+                if (string.IsNullOrWhiteSpace(apiKey))
+                {
+                    string keyMsg = "StartSession skipped: no API key configured for " + targetEnv
+                        + ". Open Tools -> Asparagus SDK -> Configuration.";
+                    _localStatusDetail = "Missing API key (" + targetEnv + ")";
+                    LogDeveloperWarning(keyMsg);
+                    InvokeSessionStartCallback(onCompleted, new SessionStartResult(
+                        false, false, 0L, string.Empty, string.Empty, targetEnv, keyMsg));
+                    return false;
+                }
+
+                _localStatusDetail = string.Empty;
                 string trimmedUrl = controlPlaneBaseUrl.Trim();
                 string trimmedKey = apiKey.Trim();
 
@@ -556,10 +675,12 @@ namespace Asparagus.Sdk.Internal.Runtime
                     req.SessionProperties[kv.Key] = kv.Value;
                 }
 
-                return _transport.StartSessionViaControlPlane(trimmedUrl, req);
+                return _transport.StartSessionViaControlPlane(trimmedUrl, req, onCompleted);
             }
             catch
             {
+                InvokeSessionStartCallback(onCompleted, new SessionStartResult(
+                    false, false, 0L, string.Empty, string.Empty, targetEnv, "Unexpected error starting session."));
                 return false;
             }
         }
@@ -624,6 +745,7 @@ namespace Asparagus.Sdk.Internal.Runtime
 
                 _hasTelemetryStopSessionUs = false;
                 _pendingForegroundEventForNextSession = false;
+                _localStatusDetail = string.Empty;
                 ResetAdPropensitySessionState();
                 FoldCompletedControlPlaneSession(persistToDisk: true);
                 _transport.StopSession();
@@ -799,6 +921,17 @@ namespace Asparagus.Sdk.Internal.Runtime
                     return;
                 }
 
+                if (attributes != null)
+                {
+                    foreach (KeyValuePair<string, Value> kv in attributes)
+                    {
+                        if (SdkStateKeys.IsReservedKey(kv.Key))
+                        {
+                            LogDeveloperWarning("Declined game state key '" + kv.Key + "': keys starting with 'nx10_' are reserved by the SDK.");
+                        }
+                    }
+                }
+
                 if (_stateTracker.SetAttributes(attributes, _clockSource.UnityTimeUs))
                 {
                     _windowCoordinator.NoteEstimatedStateBytes(attributes != null ? attributes.Count * 48 : 32);
@@ -820,6 +953,11 @@ namespace Asparagus.Sdk.Internal.Runtime
                 if (!CanRecordGameData() || string.IsNullOrEmpty(key))
                 {
                     return;
+                }
+
+                if (SdkStateKeys.IsReservedKey(key))
+                {
+                    LogDeveloperWarning("Declined game state key '" + key + "': keys starting with 'nx10_' are reserved by the SDK.");
                 }
 
                 if (_stateTracker.SetAttribute(key, value, _clockSource.UnityTimeUs))
@@ -887,6 +1025,26 @@ namespace Asparagus.Sdk.Internal.Runtime
             }
         }
 
+        public void PersonalDataRequested(bool dryRun, Action<bool, long, string> callback)
+        {
+            try
+            {
+                if (_isShutdown)
+                {
+                    SafeInvokeComplianceWithUrl(callback, false, 0L, string.Empty);
+                    return;
+                }
+
+                long utcMs = GetCurrentUtcMsForCompliance();
+                string jsonBody = SessionJsonCodec.SerializeComplianceRequest(utcMs, dryRun);
+                _transport.SendPersonalDataAccessRequest(jsonBody, callback);
+            }
+            catch
+            {
+                SafeInvokeComplianceWithUrl(callback, false, 0L, string.Empty);
+            }
+        }
+
         public void PersonalDataDeletionRequested(string jsonBody, Action<bool, long> callback)
         {
             try
@@ -897,6 +1055,26 @@ namespace Asparagus.Sdk.Internal.Runtime
                     return;
                 }
 
+                _transport.SendPersonalDataForgetRequest(jsonBody, callback);
+            }
+            catch
+            {
+                SafeInvokeCompliance(callback, false, 0L);
+            }
+        }
+
+        public void PersonalDataDeletionRequested(bool dryRun, Action<bool, long> callback)
+        {
+            try
+            {
+                if (_isShutdown)
+                {
+                    SafeInvokeCompliance(callback, false, 0L);
+                    return;
+                }
+
+                long utcMs = GetCurrentUtcMsForCompliance();
+                string jsonBody = SessionJsonCodec.SerializeComplianceRequest(utcMs, dryRun);
                 _transport.SendPersonalDataForgetRequest(jsonBody, callback);
             }
             catch
@@ -1464,6 +1642,17 @@ namespace Asparagus.Sdk.Internal.Runtime
             }
         }
 
+        public bool ShouldShowAd(double cutoff = 0.5)
+        {
+            return GetAdPropensity().IsAboveCutoff(cutoff);
+        }
+
+        public bool ShouldShowAd(double cutoff, out AdPropensityResult result)
+        {
+            result = GetAdPropensity();
+            return result.IsAboveCutoff(cutoff);
+        }
+
         public AdPropensityFeatures GetAdPropensityFeatures()
         {
             try
@@ -1504,7 +1693,7 @@ namespace Asparagus.Sdk.Internal.Runtime
                 else
                 {
                     AsparagusConfiguration cfg = GetEffectiveConfiguration();
-                    activeEnv = cfg.ResolveEnvironment(IsEditorOrDevelopmentBuild());
+                    activeEnv = cfg.ResolveEnvironment(GetBuildContext());
                     controlPlaneUrl = _transport.IsStageOverrideMode
                         ? string.Empty
                         : AsparagusEndpoints.GetControlPlaneBaseUrl(activeEnv);
@@ -1529,6 +1718,10 @@ namespace Asparagus.Sdk.Internal.Runtime
                 {
                     adStatus = AdPropensityStatus.NotYetDownloaded;
                 }
+
+                string statusDetail = !string.IsNullOrEmpty(_transport.LastStatusDetail)
+                    ? _transport.LastStatusDetail
+                    : _localStatusDetail;
 
                 return new AsparagusStatusSnapshot(
                     isInitialized: !_isShutdown,
@@ -1571,7 +1764,10 @@ namespace Asparagus.Sdk.Internal.Runtime
                     hasMedianActiveSeconds: features.HasMedianActiveSeconds,
                     medianActiveSeconds: features.HistoricalMedianActiveSeconds,
                     hasMedianEventAddPerMinute: features.HasMedianEventAddPerMinute,
-                    medianEventAddPerMinute: features.HistoricalMedianEventAddPerMinute);
+                    medianEventAddPerMinute: features.HistoricalMedianEventAddPerMinute,
+                    hasActiveSession: _hasActiveControlPlaneSession || _windowCoordinator.IsSessionActive,
+                    hasBatchEndpoint: resp != null && !string.IsNullOrEmpty(resp.BatchEndpoint),
+                    lastStatusDetail: statusDetail);
             }
             catch
             {
@@ -1651,13 +1847,30 @@ namespace Asparagus.Sdk.Internal.Runtime
                 // BEFORE checking IsCollectingEnabled (inference may be enabled even without batch collection).
                 ConfigureAdPropensityForSession(response);
 
+                AsparagusEnvironment logEnv = _hasActiveControlPlaneSession
+                    ? _activeControlPlaneEnvironment
+                    : _pendingControlPlaneEnvironment;
+                string labelText = string.IsNullOrEmpty(response.SettingsLabel) ? "<none>" : response.SettingsLabel;
+
                 if (!_transport.IsCollectingEnabled)
                 {
+                    LogDeveloperWarning(
+                        "Session started (env=" + logEnv
+                        + ", id=" + response.IdSession
+                        + ", label=" + labelText
+                        + "), but batch_endpoint is empty ("
+                        + (_lastDemo ? "DemoMode=true" : "collection switch is off on Control Plane")
+                        + "). SDK will collect nothing.");
                     _pendingForegroundEventForNextSession = false;
                     StopCaptureSources();
                     _windowCoordinator.EndSession();
                     return;
                 }
+
+                LogDeveloperVerbose(
+                    "Session started and collecting (env=" + logEnv
+                    + ", id=" + response.IdSession
+                    + ", label=" + labelText + ").");
 
                 DeviceMetadataSnapshot meta = _lastDeviceMetadata ?? CollectDeviceMetadata(_lastAppVersion, _lastBuildNumber);
                 SessionSettings settings = response.Settings != null ? response.Settings : SessionSettings.CreateDefaults();
@@ -1938,7 +2151,93 @@ namespace Asparagus.Sdk.Internal.Runtime
                 return AsparagusEndpoints.ClassifyEnvironment(_transport.ControlPlaneBaseUrl);
             }
             AsparagusConfiguration cfg = GetEffectiveConfiguration();
-            return cfg.ResolveEnvironment(IsEditorOrDevelopmentBuild());
+            return cfg.ResolveEnvironment(GetBuildContext());
+        }
+
+        private void HandleSessionStartRefused(long statusCode, string detail)
+        {
+            string reason = string.IsNullOrEmpty(detail) ? "request rejected" : detail;
+            LogDeveloperWarning("Session start refused (HTTP " + statusCode + "): " + reason + ". Will not retry in this app run.");
+        }
+
+        private void LogDeveloperWarning(string message)
+        {
+            if (string.IsNullOrEmpty(message) || _logger == null)
+            {
+                return;
+            }
+
+            try
+            {
+                AsparagusConfiguration cfg = GetEffectiveConfiguration();
+                if (cfg.DeveloperLogLevel < AsparagusLogLevel.Warnings)
+                {
+                    return;
+                }
+
+                if (GetBuildContext() == AsparagusBuildContext.ReleaseBuild && !cfg.LogInReleaseBuilds)
+                {
+                    return;
+                }
+
+                _logger.LogWarning(message);
+            }
+            catch
+            {
+            }
+        }
+
+        private void LogDeveloperVerbose(string message)
+        {
+            if (string.IsNullOrEmpty(message) || _logger == null)
+            {
+                return;
+            }
+
+            try
+            {
+                AsparagusConfiguration cfg = GetEffectiveConfiguration();
+                if (cfg.DeveloperLogLevel < AsparagusLogLevel.Verbose)
+                {
+                    return;
+                }
+
+                if (GetBuildContext() == AsparagusBuildContext.ReleaseBuild && !cfg.LogInReleaseBuilds)
+                {
+                    return;
+                }
+
+                _logger.LogInfo(message);
+            }
+            catch
+            {
+            }
+        }
+
+        private long GetCurrentUtcMsForCompliance()
+        {
+            if (_sessionClock != null && _sessionClock.IsSessionActive)
+            {
+                return _sessionClock.CurrentSessionUs / 1000L;
+            }
+
+            return _clockSource != null ? _clockSource.WallUtcMs : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        }
+
+        private static void InvokeSessionStartCallback(Action<SessionStartResult> callback, in SessionStartResult result)
+        {
+            if (callback == null)
+            {
+                return;
+            }
+
+            try
+            {
+                callback(result);
+            }
+            catch
+            {
+            }
         }
 
         private AdPropensityFeatureSnapshot GetFeaturesSnapshot(AsparagusEnvironment environment)
@@ -2464,6 +2763,12 @@ namespace Asparagus.Sdk.Internal.Runtime
         {
             if (callback == null) return;
             try { callback(ok, statusCode); } catch { }
+        }
+
+        private static void SafeInvokeComplianceWithUrl(Action<bool, long, string> callback, bool ok, long statusCode, string requestUrl)
+        {
+            if (callback == null) return;
+            try { callback(ok, statusCode, requestUrl ?? string.Empty); } catch { }
         }
     }
 }
