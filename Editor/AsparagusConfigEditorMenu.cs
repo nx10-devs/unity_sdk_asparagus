@@ -1,45 +1,62 @@
 #if UNITY_EDITOR
-using Asparagus.Sdk;
+using System;
 using UnityEditor;
 using UnityEngine;
 
 namespace Asparagus.Sdk.Editor
 {
     /// <summary>
-    /// Unity Editor menu helper that creates (if missing) and focuses
-    /// <c>Assets/Resources/AsparagusConfig.asset</c>.
+    /// Unity Editor menu commands for opening the branded Asparagus SDK Configuration Window
+    /// or selecting <c>Assets/NX10/Resources/AsparagusConfig.asset</c> in the Project view.
     /// </summary>
     public static class AsparagusConfigEditorMenu
     {
-        private const string ResourcesFolderPath = "Assets/Resources";
-        private const string ConfigAssetPath = "Assets/Resources/AsparagusConfig.asset";
+        [MenuItem("Tools/Asparagus SDK/Configuration", priority = 10)]
+        public static void OpenConfigurationFromTools()
+        {
+            EditConfiguration();
+        }
 
-        [MenuItem("Tools/Asparagus SDK/Edit Configuration")]
-        public static void EditConfiguration()
+        [MenuItem("Window/Asparagus SDK/Configuration", priority = 2000)]
+        public static void OpenConfigurationFromWindow()
+        {
+            EditConfiguration();
+        }
+
+        [MenuItem("Tools/Asparagus SDK/Select Config Asset", priority = 25)]
+        public static void SelectConfigAsset()
         {
             try
             {
-                AsparagusConfig config = AssetDatabase.LoadAssetAtPath<AsparagusConfig>(ConfigAssetPath);
+                AsparagusConfig config = AsparagusConfigInitializer.GetOrCreateConfigAsset(saveIfCreated: true);
                 if (config == null)
                 {
-                    if (!AssetDatabase.IsValidFolder(ResourcesFolderPath))
-                    {
-                        AssetDatabase.CreateFolder("Assets", "Resources");
-                    }
-
-                    config = ScriptableObject.CreateInstance<AsparagusConfig>();
-                    AssetDatabase.CreateAsset(config, ConfigAssetPath);
-                    AssetDatabase.SaveAssets();
-                    AssetDatabase.Refresh();
+                    return;
                 }
 
                 EditorUtility.FocusProjectWindow();
                 Selection.activeObject = config;
                 EditorGUIUtility.PingObject(config);
             }
-            catch (System.Exception ex)
+            catch (Exception ex)
             {
-                Debug.LogWarning("[Asparagus SDK] Failed to open AsparagusConfig asset: " + ex.Message);
+                Debug.LogWarning("[Asparagus SDK] Failed to select AsparagusConfig asset: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Programmatic entry point (kept for backward compatibility) opening
+        /// <see cref="AsparagusConfigWindow"/>.
+        /// </summary>
+        public static void EditConfiguration()
+        {
+            try
+            {
+                AsparagusConfigWindow.Open();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[Asparagus SDK] Failed to open Asparagus Configuration Window: " + ex.Message);
             }
         }
     }

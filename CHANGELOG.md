@@ -2,6 +2,27 @@
 
 All notable changes to the Asparagus Unity SDK (`com.nx10.asparagus`) are documented in this file.
 
+## [1.4.0] - 2026-11-30
+
+### Added
+- **Branded UI Toolkit Configuration Window (`Tools -> Asparagus SDK -> Configuration` & `Window -> Asparagus SDK -> Configuration`):**
+  - Dark-slate UI Toolkit `AsparagusConfigWindow` (`Editor/AsparagusConfigWindow.cs`, `Editor/AsparagusConfigWindow.uss`, `Editor/nx10_logo.png`) with masked Staging/Production API key fields + reveal toggle, 3-context routing controls (`Unity Editor`, `Development Builds`, `Release Builds`), session & developer console logging controls, unsaved-changes tracking (`SaveChanges`/`DiscardChanges`), and asset Ping shortcut.
+  - `[InitializeOnLoad]` `AsparagusConfigInitializer` automatically creates **`Assets/NX10/Resources/AsparagusConfig.asset`** if missing or losslessly migrates a legacy `Assets/Resources/AsparagusConfig.asset` via `AssetDatabase.MoveAsset` (preserving keys and `.meta` GUID).
+  - Custom Inspector (`AsparagusConfigInspector`) with a prominent **"Open Asparagus Configuration Window"** button and **Tools -> Asparagus SDK -> Select Config Asset** menu item.
+  - Pure-C# `.gitignore` safety check (`AsparagusConfigGitIgnoreUtility`) with an in-window amber warning banner + 1-click **"Add `**/AsparagusConfig.asset` to `.gitignore`"** fix (also flagging legacy-only `Assets/Resources/` rules).
+  - Live non-blocking Control Plane key tester (**Test Staging Key** / **Test Production Key**) formatted via `AsparagusConnectionTestFormatter` distinguishing active collection, accepted key with collection off, and errors without leaking secrets.
+- **3-Context Build Routing, Developer Logging, Session Callbacks & Compliance Overloads:**
+  - Independent `EditorEnvironment`, `DevelopmentBuildEnvironment`, and `ReleaseBuildEnvironment` routing (`AsparagusBuildContext`) with `AsparagusLogLevel` (`None`, `Warnings`, `Verbose`) and `LogInReleaseBuilds`.
+  - Rich session status fields on `AsparagusStatusSnapshot` (`HasActiveSession`, `HasBatchEndpoint`, `LastStatusDetail`), `SessionStartResult` / `Action<SessionStartResult>` overloads on `StartSession` & `StartSessionFromConfig`, `AsparagusSDK.ShouldShowAd(double threshold = 0.5)`, and typed compliance helpers `SendAccessRequest(string email, ...)` / `SendForgetRequest(...)`.
+- **Smart Preset Structs, Stateful Lifecycle Handles & Zero-Alloc Fluent State Builder:**
+  - Open-ended preset structs (`AsparagusView`, `AsparagusAdType`, `AsparagusOfferType`, `AsparagusOfferCategory`, `AsparagusOfferCurrency`, `AsparagusOfferTrigger`, `AsparagusOfferEntryPoint`) with `implicit operator string`.
+  - Zero-allocation, cross-copy-idempotent lifecycle handles (`AsparagusAdHandle`, `AsparagusOfferHandle`, `AsparagusLevelHandle`) via `AsparagusSDK.SendCoreEvent.BeginAd(...)`, `BeginOffer(...)`, and `BeginLevel(...)` plus automatic elapsed duration measurement.
+  - Zero-alloc fluent state batch API (`AsparagusSDK.SetAttributes(b => ...)` and `AsparagusSDK.State` / `AsparagusStateApi`) covering all 28 `StandardAttributes`.
+- Added comprehensive EditMode NUnit test suites (`Milestone19ConfigLoggingAndSessionDxTests`, `Milestone20HandlesTypesAndStateBuilderTests`, `Milestone21EditorToolsAndReleaseTests`).
+
+### Changed
+- Moved canonical config asset path to `Assets/NX10/Resources/AsparagusConfig.asset` (automatic lossless migration from `Assets/Resources/AsparagusConfig.asset`) and bumped `AsparagusSDK.SdkVersion` / `package.json` to `1.4.0`.
+
 ## [1.3.0] - 2026-11-30
 
 ### Added

@@ -13,10 +13,10 @@ namespace Asparagus.Sdk.Samples
 {
     /// <summary>
     /// Portrait-phone-friendly, safe-area-inset, high-contrast IMGUI Test &amp; Diagnostics Panel backed by central
-    /// <see cref="AsparagusConfig"/> (<c>Assets/Resources/AsparagusConfig.asset</c>).
+    /// <see cref="AsparagusConfig"/> (<c>Assets/NX10/Resources/AsparagusConfig.asset</c>).
     /// Exposes all 55 game-sent Core Events (plus Rule 19 automatic SDK lifecycle event info = all 58 contract events),
     /// Standard Attributes, Decision 209 on-device Ad Propensity features/evaluation, and offline batch export.
-    /// Open <b>Tools -&gt; Asparagus SDK -&gt; Edit Configuration</b> to configure Staging and Production keys.
+    /// Open <b>Tools -&gt; Asparagus SDK -&gt; Configuration</b> to configure Staging and Production keys.
     /// </summary>
     public sealed class AsparagusStageTestPanel : MonoBehaviour
     {
@@ -62,7 +62,7 @@ namespace Asparagus.Sdk.Samples
         };
 
         [Header("Asparagus Session Configuration")]
-        [Tooltip("Optional config asset override. When left empty, loads Assets/Resources/AsparagusConfig automatically.")]
+        [Tooltip("Optional config asset override. When left empty, loads Assets/NX10/Resources/AsparagusConfig automatically.")]
         [SerializeField] private AsparagusConfig _configOverride = null;
 
         [Tooltip("Automatically call AsparagusSDK.StartSessionFromConfig when entering Play Mode.")]
@@ -139,12 +139,12 @@ namespace Asparagus.Sdk.Samples
                 _runtimeConfig = source.ToConfiguration();
                 _configSourceLabel = _configOverride != null
                     ? "Inspector Override (" + source.name + ")"
-                    : "Resources/AsparagusConfig (loaded)";
+                    : "NX10/Resources/AsparagusConfig (loaded)";
             }
             else
             {
                 _runtimeConfig = new AsparagusConfiguration();
-                _configSourceLabel = "Not found - Tools -> Asparagus SDK -> Edit Configuration";
+                _configSourceLabel = "Not found - Tools -> Asparagus SDK -> Configuration";
             }
 
             _demoModeOverride = _runtimeConfig.DemoMode;

@@ -11,6 +11,9 @@ namespace Asparagus.Sdk
         public const string StagingApiKeyEnvVar = "ASPARAGUS_STAGING_API_KEY";
         public const string ProductionApiKeyEnvVar = "ASPARAGUS_PRODUCTION_API_KEY";
         public const string FallbackApiKeyEnvVar = "ASPARAGUS_API_KEY";
+        public const string DefaultAssetFolder = "Assets/NX10/Resources";
+        public const string DefaultAssetPath = "Assets/NX10/Resources/AsparagusConfig.asset";
+        public const string LegacyAssetPath = "Assets/Resources/AsparagusConfig.asset";
 
         public AsparagusEnvironmentMode EnvironmentMode = AsparagusEnvironmentMode.Automatic;
         public AsparagusEnvironment EditorEnvironment = AsparagusEnvironment.Staging;

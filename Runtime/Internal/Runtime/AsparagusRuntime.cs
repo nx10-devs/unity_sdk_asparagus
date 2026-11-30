@@ -16,7 +16,7 @@ namespace Asparagus.Sdk.Internal.Runtime
 {
     public sealed class AsparagusRuntimeOptions
     {
-        public SdkVersion SdkVersion = new SdkVersion(1, 3, 0);
+        public SdkVersion SdkVersion = new SdkVersion(1, 4, 0);
         public string StorageBaseDirectory;
         public IClockSource ClockSource;
         public IHttpTransport HttpTransport;

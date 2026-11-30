@@ -5,13 +5,16 @@ namespace Asparagus.Sdk
 {
     /// <summary>
     /// Central Unity <see cref="ScriptableObject"/> configuration loaded from
-    /// <c>Assets/Resources/AsparagusConfig.asset</c> by <see cref="AsparagusSDK.StartSession()"/>.
-    /// Create or open it via <b>Tools -&gt; Asparagus SDK -&gt; Edit Configuration</b>.
+    /// <c>Assets/NX10/Resources/AsparagusConfig.asset</c> by <see cref="AsparagusSDK.StartSession()"/>.
+    /// Create or open it via <b>Tools -&gt; Asparagus SDK -&gt; Configuration</b>.
     /// </summary>
     [CreateAssetMenu(fileName = "AsparagusConfig", menuName = "Asparagus SDK/Configuration")]
     public sealed class AsparagusConfig : ScriptableObject
     {
         public const string ResourceName = "AsparagusConfig";
+        public const string DefaultAssetFolder = "Assets/NX10/Resources";
+        public const string DefaultAssetPath = "Assets/NX10/Resources/AsparagusConfig.asset";
+        public const string LegacyAssetPath = "Assets/Resources/AsparagusConfig.asset";
 
         [Header("Environment Selection")]
         [Tooltip("Automatic routes per build context (Unity Editor, Development Builds, Release Builds).")]
