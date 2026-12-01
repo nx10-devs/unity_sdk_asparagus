@@ -2,6 +2,19 @@
 
 All notable changes to the NX10 Unity SDK (`com.nx10.unity-sdk`) are documented in this file.
 
+## [2.1.0] - 2026-12-01
+
+### Added
+- **CI / Build-Machine API Key Injection (`NX10BuildKeyResolver` & `NX10BuildKeyInjector`):**
+  - Added pure-C# `NX10BuildKeyResolver` (`Runtime/Config/NX10BuildKeyResolver.cs`) resolving build-time key and environment-mode overrides from CLI flags (`-nx10StagingKey` / `-nx10StagingApiKey`, `-nx10ProductionKey` / `-nx10ProductionApiKey`, `-nx10ApiKey`, `-nx10EnvironmentMode`, supporting both `-flag value` and `-flag=value`) and CI environment variables (`NX10_STAGING_API_KEY`, `NX10_PRODUCTION_API_KEY`, `NX10_API_KEY`, `NX10_ENVIRONMENT_MODE`) with deterministic precedence (`CLI > EnvVar > Baseline`).
+  - Added fault-contained `NX10BuildKeyInjector` (`Editor/NX10BuildKeyInjector.cs`, `IPreprocessBuildWithReport` / `IPostprocessBuildWithReport`, `callbackOrder = -100`) that bakes CI keys into `Assets/NX10/Resources/NX10Config.asset` before packaging, logs a secret-free warning if the target environment's key is missing, and cleanly restores the pre-build `.asset` bytes (or removes newly created temp config/folders) post-build with crash/abort recovery via `Temp/NX10BuildKeyInjector/`.
+  - Added `Milestone25CiBuildInjectionTests` covering baseline preservation, env var overrides, CLI precedence & syntax variants, fallback slot behavior, and malformed/dangling flag fault containment.
+
+### Changed
+- `NX10ConfigInitializer` skips auto-creating an empty `NX10Config.asset` on headless `Application.isBatchMode` startup so CI checkouts accurately track pre-build config state.
+- Upgraded the `NX10ConfigWindow` Git banner to a calm, dismissible **Source Control & CI Build Machines** card (`EditorPrefs` dismissal via **Dismiss (Keep in Git)** alongside 1-click **Add `**/NX10Config.asset` to `.gitignore`**).
+- Bumped `com.nx10.unity-sdk` and `NX10SDK.SdkVersion` to `2.1.0` and documented CI/CD workflows in `README.md`.
+
 ## [2.0.0] - 2026-12-01
 
 ### Changed (Breaking Brand & Package Rename)

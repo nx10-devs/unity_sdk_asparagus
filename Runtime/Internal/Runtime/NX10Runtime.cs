@@ -16,7 +16,7 @@ namespace NX10.Internal.Runtime
 {
     public sealed class NX10RuntimeOptions
     {
-        public SdkVersion SdkVersion = new SdkVersion(2, 0, 0);
+        public SdkVersion SdkVersion = new SdkVersion(2, 1, 0);
         public string StorageBaseDirectory;
         public IClockSource ClockSource;
         public IHttpTransport HttpTransport;

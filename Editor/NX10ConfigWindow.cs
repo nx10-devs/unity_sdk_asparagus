@@ -25,6 +25,7 @@ namespace NX10.Editor
         private const string PackageEditorRoot = "Packages/com.nx10.unity-sdk/Editor/";
         private const string StylesheetFileName = "NX10ConfigWindow.uss";
         private const string LogoFileName = "nx10_logo.png";
+        private const string DismissBannerPrefKey = "NX10.Sdk.DismissSourceControlBanner";
         private const int ConnectionTestTimeoutSeconds = 15;
 
         private NX10Config _config;
@@ -254,25 +255,37 @@ namespace NX10.Editor
         private void BuildGitSafetyBanner(VisualElement parent)
         {
             _gitWarningBanner = new VisualElement();
-            _gitWarningBanner.AddToClassList("warning-banner");
+            _gitWarningBanner.AddToClassList("info-banner");
 
-            Label title = new Label("Git Secret Protection Warning");
-            title.AddToClassList("warning-title");
+            Label title = new Label("Source Control & CI Build Machines");
+            title.AddToClassList("info-title");
             _gitWarningBanner.Add(title);
 
             _gitWarningBody = new Label(
-                "Assets/NX10/Resources/NX10Config.asset is not currently ignored by .gitignore. "
-                + "Add **/NX10Config.asset so deployment API keys are never committed.");
-            _gitWarningBody.AddToClassList("warning-body");
+                "Private repos can commit NX10Config.asset directly (or commit it with blank keys to share routing settings). "
+                + "For CI / build machines, set NX10_STAGING_API_KEY and NX10_PRODUCTION_API_KEY (or pass -nx10StagingKey / -nx10ProductionKey) "
+                + "— NX10 SDK automatically bakes them into player builds and cleans up afterwards.");
+            _gitWarningBody.AddToClassList("info-body");
             _gitWarningBanner.Add(_gitWarningBody);
+
+            VisualElement buttonRow = new VisualElement();
+            buttonRow.AddToClassList("banner-button-row");
 
             Button fixButton = new Button(OnAddToGitIgnoreClicked)
             {
                 text = "Add **/NX10Config.asset to .gitignore"
             };
-            fixButton.AddToClassList("warning-button");
-            _gitWarningBanner.Add(fixButton);
+            fixButton.AddToClassList("info-primary-button");
+            buttonRow.Add(fixButton);
 
+            Button dismissButton = new Button(OnDismissSourceControlBannerClicked)
+            {
+                text = "Dismiss (Keep in Git)"
+            };
+            dismissButton.AddToClassList("info-dismiss-button");
+            buttonRow.Add(dismissButton);
+
+            _gitWarningBanner.Add(buttonRow);
             parent.Add(_gitWarningBanner);
         }
 
@@ -329,10 +342,11 @@ namespace NX10.Editor
             card.Add(_revealKeysToggle);
 
             Label envHint = new Label(
-                "Leave blank to fall back to environment variables: "
+                "Leave blank to fall back to environment variables ("
                 + NX10Configuration.StagingApiKeyEnvVar + ", "
                 + NX10Configuration.ProductionApiKeyEnvVar + ", or "
-                + NX10Configuration.FallbackApiKeyEnvVar + ".");
+                + NX10Configuration.FallbackApiKeyEnvVar
+                + "). On CI build machines, those env vars or -nx10StagingKey / -nx10ProductionKey CLI flags are baked into player builds automatically and restored post-build.");
             envHint.AddToClassList("hint-label");
             card.Add(envHint);
         }
@@ -597,16 +611,15 @@ namespace NX10.Editor
 
             try
             {
+                if (EditorPrefs.GetBool(DismissBannerPrefKey, false))
+                {
+                    _gitWarningBanner.style.display = DisplayStyle.None;
+                    return;
+                }
+
                 string projectRoot = Directory.GetParent(Application.dataPath)?.FullName ?? Directory.GetCurrentDirectory();
                 bool isProtected = NX10ConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(projectRoot, out _targetGitIgnorePath);
                 _gitWarningBanner.style.display = isProtected ? DisplayStyle.None : DisplayStyle.Flex;
-
-                if (!isProtected && _gitWarningBody != null && !string.IsNullOrEmpty(_targetGitIgnorePath))
-                {
-                    _gitWarningBody.text =
-                        "Assets/NX10/Resources/NX10Config.asset is not ignored by Git. "
-                        + "Click below to add **/NX10Config.asset to " + _targetGitIgnorePath + ".";
-                }
             }
             catch
             {
@@ -663,6 +676,19 @@ namespace NX10.Editor
             catch (Exception ex)
             {
                 Debug.LogWarning("[NX10 SDK] Failed to update .gitignore: " + ex.Message);
+            }
+        }
+
+        private void OnDismissSourceControlBannerClicked()
+        {
+            try
+            {
+                EditorPrefs.SetBool(DismissBannerPrefKey, true);
+                RefreshGitWarningBanner();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[NX10 SDK] Failed to dismiss Source Control banner: " + ex.Message);
             }
         }
 

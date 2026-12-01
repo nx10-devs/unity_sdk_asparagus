@@ -99,6 +99,63 @@
     background-color: #f5b942;
 }
 
+.info-banner {
+    background-color: #1e293b;
+    border-width: 1px;
+    border-color: #3a7afe;
+    border-radius: 6px;
+    padding: 10px;
+    margin-bottom: 10px;
+}
+
+.info-title {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: #7eb6ff;
+    margin-bottom: 4px;
+}
+
+.info-body {
+    font-size: 11px;
+    color: #cbd5e1;
+    white-space: normal;
+    margin-bottom: 8px;
+}
+
+.banner-button-row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.info-primary-button {
+    background-color: #2563eb;
+    color: #ffffff;
+    -unity-font-style: bold;
+    border-width: 0;
+    border-radius: 4px;
+    padding: 6px 10px;
+    margin-right: 6px;
+}
+
+.info-primary-button:hover {
+    background-color: #3b82f6;
+}
+
+.info-dismiss-button {
+    background-color: transparent;
+    color: #cbd5e1;
+    border-width: 1px;
+    border-color: #475569;
+    border-radius: 4px;
+    padding: 6px 10px;
+}
+
+.info-dismiss-button:hover {
+    background-color: #334155;
+    color: #ffffff;
+}
+
 .card {
     background-color: #2a2f3a;
     padding: 12px;

@@ -1,6 +1,6 @@
 {
   "name": "com.nx10.unity-sdk",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "displayName": "NX10 Unity SDK",
   "description": "High-frequency native motion, event-stream touch, 58 core events / 14 spans, state telemetry, and on-device .sentis ad propensity inference SDK for the NX10 platform (Schema v3).",
   "unity": "2021.3",

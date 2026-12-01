@@ -16,14 +16,14 @@ High-frequency native motion, event-stream touch, game event, span, state teleme
 2. Click **`+` -> Add package from git URL...**
 3. Enter:
    ```text
-   https://github.com/nx10-devs/unity_sdk_asparagus.git#v2.0.0
+   https://github.com/nx10-devs/unity_sdk_asparagus.git#v2.1.0
    ```
 
 ### Option 2: `Packages/manifest.json`
 ```json
 {
   "dependencies": {
-    "com.nx10.unity-sdk": "https://github.com/nx10-devs/unity_sdk_asparagus.git#v2.0.0"
+    "com.nx10.unity-sdk": "https://github.com/nx10-devs/unity_sdk_asparagus.git#v2.1.0"
   }
 }
 ```
@@ -45,6 +45,26 @@ High-frequency native motion, event-stream touch, game event, span, state teleme
 | `Production` | Production | Production | Production | `https://control-plane.affectstack.com` |
 
 6. Click **Test Staging Key** or **Test Production Key** to verify connectivity against `POST /routes/asparagus/sessions/start` directly from the Editor, then click **Save Changes**.
+
+## CI / CD & Build Machines
+
+`NX10BuildKeyInjector` (`IPreprocessBuildWithReport` / `IPostprocessBuildWithReport`) automatically bakes CI keys into `Assets/NX10/Resources/NX10Config.asset` before Unity packages `Resources/` into Android (`.apk` / `.aab`), iOS (Xcode / `.ipa`), or desktop builds, and restores the working tree cleanly post-build (with automatic crash/abort recovery via `Temp/NX10BuildKeyInjector/`). Both team workflows work out of the box:
+
+- **Workflow 1 — Private Repository (Commit `NX10Config.asset`):**
+  - Commit `Assets/NX10/Resources/NX10Config.asset` with your keys (or commit it with blank keys to share routing/logging settings across the team while keeping keys out of Git). Click **Dismiss (Keep in Git)** on the `Source Control & CI Build Machines` banner in **Tools -> NX10 SDK -> Configuration**.
+- **Workflow 2 — `.gitignore` `NX10Config.asset` + CI Injection (Recommended for Open/Multi-Team Repos):**
+  - Add `**/NX10Config.asset` and `**/NX10Config.asset.meta` to `.gitignore` (1-click in **Tools -> NX10 SDK -> Configuration**).
+  - Configure secret environment variables on your build machine (Unity Cloud Build / Build Automation, GitHub Actions, GitLab CI, Jenkins, TeamCity):
+    - `NX10_STAGING_API_KEY`
+    - `NX10_PRODUCTION_API_KEY`
+    - `NX10_API_KEY` (optional fallback if the target slot is blank)
+    - `NX10_ENVIRONMENT_MODE` (optional: `Automatic`, `Staging`, or `Production`)
+  - Or pass Unity CLI arguments (which take precedence over environment variables and support both `-flag value` and `-flag=value`):
+    - `-nx10StagingKey <key>` (alias `-nx10StagingApiKey`)
+    - `-nx10ProductionKey <key>` (alias `-nx10ProductionApiKey`)
+    - `-nx10ApiKey <key>`
+    - `-nx10EnvironmentMode <Automatic|Staging|Production>`
+  - Headless `-batchmode` startup skips auto-creating an empty config asset, `OnPreprocessBuild` injects the resolved keys before packaging, and `OnPostprocessBuild` restores the exact pre-build `.asset` bytes (or deletes the temporary file/folders) so `git status` remains clean.
 
 ## Quickstart
 

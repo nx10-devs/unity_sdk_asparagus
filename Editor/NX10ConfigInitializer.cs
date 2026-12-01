@@ -26,6 +26,13 @@ namespace NX10.Editor
         {
             try
             {
+                // Skip auto-creating an empty config asset on headless CI/batchmode startup so
+                // NX10BuildKeyInjector accurately tracks whether NX10Config.asset existed pre-build.
+                if (Application.isBatchMode)
+                {
+                    return;
+                }
+
                 if (EditorApplication.isCompiling || EditorApplication.isUpdating)
                 {
                     EditorApplication.delayCall += EnsureDefaultConfigAssetExists;
