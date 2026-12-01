@@ -40,10 +40,10 @@ namespace NX10.Tests.EditMode
         }
 
         [Test]
-        public void ReleaseVersion_And_CanonicalConfigPath_Match_2_1_0()
+        public void ReleaseVersion_And_CanonicalConfigPath_Match_2_1_1()
         {
-            Assert.AreEqual(new SdkVersion(2, 1, 0), NX10SDK.SdkVersion);
-            Assert.AreEqual(new SdkVersion(2, 1, 0), new NX10RuntimeOptions().SdkVersion);
+            Assert.AreEqual(new SdkVersion(2, 1, 1), NX10SDK.SdkVersion);
+            Assert.AreEqual(new SdkVersion(2, 1, 1), new NX10RuntimeOptions().SdkVersion);
 
             Assert.AreEqual("NX10", typeof(NX10SDK).Namespace);
             Assert.AreEqual("Assets/NX10/Resources", NX10Configuration.DefaultAssetFolder);
@@ -66,8 +66,8 @@ namespace NX10.Tests.EditMode
                 packageJson.IndexOf("\"name\": \"com.nx10.unity-sdk\"", StringComparison.Ordinal) >= 0,
                 "Expected package.json name com.nx10.unity-sdk.");
             Assert.IsTrue(
-                packageJson.IndexOf("\"version\": \"2.1.0\"", StringComparison.Ordinal) >= 0,
-                "Expected package.json version 2.1.0.");
+                packageJson.IndexOf("\"version\": \"2.1.1\"", StringComparison.Ordinal) >= 0,
+                "Expected package.json version 2.1.1.");
 
             string repoRoot = Path.GetDirectoryName(packageJsonPath);
             string asmdefMetaPath = Path.Combine(repoRoot, "Runtime", "NX10.Sdk.asmdef.meta");

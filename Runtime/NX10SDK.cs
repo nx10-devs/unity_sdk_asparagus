@@ -14,7 +14,7 @@ namespace NX10
     /// </summary>
     public static class NX10SDK
     {
-        public static readonly SdkVersion SdkVersion = new SdkVersion(2, 1, 0);
+        public static readonly SdkVersion SdkVersion = new SdkVersion(2, 1, 1);
 
         private sealed class StaticEventSink : IEventSink
         {
@@ -718,6 +718,19 @@ namespace NX10
             {
                 NX10Runtime rt = GetRuntimeOrNull();
                 return rt != null ? rt.GetStatusSnapshot() : default;
+            }
+            catch
+            {
+                return default;
+            }
+        }
+
+        public static NX10SensorSnapshot GetSensorSnapshot()
+        {
+            try
+            {
+                NX10Runtime rt = GetRuntimeOrNull();
+                return rt != null ? rt.GetSensorSnapshot() : default;
             }
             catch
             {

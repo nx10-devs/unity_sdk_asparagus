@@ -158,7 +158,7 @@ namespace NX10.Internal.Pipeline
             _stateTracker.ResetSession();
             _eventTracker.ResetSession();
             _motionAggregator.Configure(settings);
-            _motionAggregator.ResetWindow();
+            _motionAggregator.ResetSession();
             _touchAggregator.Configure(settings, touchMode);
             _touchAggregator.ResetSession();
             _screenTracker.Reset();

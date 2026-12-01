@@ -40,6 +40,8 @@ namespace NX10.Internal.Capture
 
         private int _totalTouchSampleCount;
         private long _sessionTouchSampleCount;
+        private bool _hasLastKeptSample;
+        private RawTouchSample _lastKeptSample;
         private bool _isTouchCaptureActive;
         private bool _wasTouchCapturedInWindow;
 
@@ -203,6 +205,11 @@ namespace NX10.Internal.Capture
 
             _totalTouchSampleCount += added;
             _sessionTouchSampleCount += added;
+            if (added > 0)
+            {
+                _hasLastKeptSample = true;
+                _lastKeptSample = sample;
+            }
 
             if (builder.IsFinished)
             {
@@ -327,8 +334,28 @@ namespace NX10.Internal.Capture
             _windowGaps.Clear();
             _totalTouchSampleCount = 0;
             _sessionTouchSampleCount = 0L;
+            _hasLastKeptSample = false;
+            _lastKeptSample = default;
             _isTouchCaptureActive = false;
             _wasTouchCapturedInWindow = false;
+        }
+
+        public NX10TouchReading GetTouchReading()
+        {
+            return new NX10TouchReading(
+                _hasLastKeptSample,
+                _touchMode,
+                _lastKeptSample.FingerId,
+                _lastKeptSample.Phase,
+                _lastKeptSample.X,
+                _lastKeptSample.Y,
+                _lastKeptSample.SizeMajor,
+                _lastKeptSample.SizeMinor,
+                _lastKeptSample.Pressure,
+                _lastKeptSample.HasPressure,
+                ContactCount,
+                _totalTouchSampleCount,
+                _sessionTouchSampleCount);
         }
 
         public void RecycleTouch(Touch touch)

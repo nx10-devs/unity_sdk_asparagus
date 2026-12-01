@@ -22,6 +22,22 @@ namespace NX10.Internal.Capture
         private bool _gravityEnabled;
         private bool _magnetometerEnabled;
 
+        private bool _hasLastAcc;
+        private RawMotionSample _lastAcc;
+        private long _sessionAccSamples;
+
+        private bool _hasLastGyro;
+        private RawMotionSample _lastGyro;
+        private long _sessionGyroSamples;
+
+        private bool _hasLastGrav;
+        private RawMotionSample _lastGrav;
+        private long _sessionGravSamples;
+
+        private bool _hasLastMag;
+        private RawMotionSample _lastMag;
+        private long _sessionMagSamples;
+
         public MotionWindowAggregator()
         {
             Configure(SessionSettings.CreateDefaults());
@@ -106,6 +122,9 @@ namespace NX10.Internal.Capture
                     if (_accelerometerEnabled)
                     {
                         _accelerometer.AddSample(in sample, _windowGaps);
+                        _hasLastAcc = true;
+                        _lastAcc = sample;
+                        _sessionAccSamples++;
                     }
                     break;
 
@@ -113,6 +132,9 @@ namespace NX10.Internal.Capture
                     if (_gyroscopeEnabled)
                     {
                         _gyroscope.AddSample(in sample, _windowGaps);
+                        _hasLastGyro = true;
+                        _lastGyro = sample;
+                        _sessionGyroSamples++;
                     }
                     break;
 
@@ -120,6 +142,9 @@ namespace NX10.Internal.Capture
                     if (_gravityEnabled)
                     {
                         _gravity.AddSample(in sample, _windowGaps);
+                        _hasLastGrav = true;
+                        _lastGrav = sample;
+                        _sessionGravSamples++;
                     }
                     break;
 
@@ -127,6 +152,9 @@ namespace NX10.Internal.Capture
                     if (_magnetometerEnabled)
                     {
                         _magnetometer.AddSample(in sample, _windowGaps);
+                        _hasLastMag = true;
+                        _lastMag = sample;
+                        _sessionMagSamples++;
                     }
                     break;
             }
@@ -162,6 +190,98 @@ namespace NX10.Internal.Capture
             _gravity.ResetWindow();
             _magnetometer.ResetWindow();
             _windowGaps.Clear();
+        }
+
+        public void ResetSession()
+        {
+            ResetWindow();
+
+            _hasLastAcc = false;
+            _lastAcc = default;
+            _sessionAccSamples = 0L;
+
+            _hasLastGyro = false;
+            _lastGyro = default;
+            _sessionGyroSamples = 0L;
+
+            _hasLastGrav = false;
+            _lastGrav = default;
+            _sessionGravSamples = 0L;
+
+            _hasLastMag = false;
+            _lastMag = default;
+            _sessionMagSamples = 0L;
+        }
+
+        public NX10MotionChannelReading GetChannelReading(Sensor sensor)
+        {
+            switch (sensor)
+            {
+                case Sensor.Accelerometer:
+                    return new NX10MotionChannelReading(
+                        _hasLastAcc,
+                        Sensor.Accelerometer,
+                        _lastAcc.Source,
+                        _lastAcc.FallbackReason,
+                        _lastAcc.Unit,
+                        _lastAcc.X,
+                        _lastAcc.Y,
+                        _lastAcc.Z,
+                        _accelerometer.WindowSampleCount,
+                        _sessionAccSamples);
+
+                case Sensor.Gyroscope:
+                    return new NX10MotionChannelReading(
+                        _hasLastGyro,
+                        Sensor.Gyroscope,
+                        _lastGyro.Source,
+                        _lastGyro.FallbackReason,
+                        _lastGyro.Unit,
+                        _lastGyro.X,
+                        _lastGyro.Y,
+                        _lastGyro.Z,
+                        _gyroscope.WindowSampleCount,
+                        _sessionGyroSamples);
+
+                case Sensor.Gravity:
+                    return new NX10MotionChannelReading(
+                        _hasLastGrav,
+                        Sensor.Gravity,
+                        _lastGrav.Source,
+                        _lastGrav.FallbackReason,
+                        _lastGrav.Unit,
+                        _lastGrav.X,
+                        _lastGrav.Y,
+                        _lastGrav.Z,
+                        _gravity.WindowSampleCount,
+                        _sessionGravSamples);
+
+                case Sensor.Magnetometer:
+                    return new NX10MotionChannelReading(
+                        _hasLastMag,
+                        Sensor.Magnetometer,
+                        _lastMag.Source,
+                        _lastMag.FallbackReason,
+                        _lastMag.Unit,
+                        _lastMag.X,
+                        _lastMag.Y,
+                        _lastMag.Z,
+                        _magnetometer.WindowSampleCount,
+                        _sessionMagSamples);
+
+                default:
+                    return new NX10MotionChannelReading(
+                        false,
+                        sensor,
+                        CaptureSource.Unspecified,
+                        FallbackReason.Unspecified,
+                        ValueUnit.Unspecified,
+                        0f,
+                        0f,
+                        0f,
+                        0,
+                        0L);
+            }
         }
 
         public void RecycleBlocks(List<SensorBlock> blocks)

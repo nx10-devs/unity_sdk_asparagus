@@ -91,8 +91,9 @@ namespace NX10.Samples
         private NX10AdHandle _activeAdHandle;
         private NX10OfferHandle _activeOfferHandle;
 
-        // Section collapse toggles (1, 2, 4, 6 expanded by default for portrait phone usability)
+        // Section collapse toggles (1, 2, 3, 5, 7 expanded by default for portrait phone usability)
         private bool _expandSession = true;
+        private bool _expandSensors = true;
         private bool _expandCoreEvents = true;
         private bool _expandState = false;
         private bool _expandAdPropensityAndDiagnostics = true;
@@ -266,6 +267,8 @@ namespace NX10.Samples
 
                 DrawSessionControlsSection(cols);
                 GUILayout.Space(6f);
+                DrawLiveSdkSensorReadingsSection();
+                GUILayout.Space(6f);
                 DrawCoreEventsSection(cols);
                 GUILayout.Space(6f);
                 DrawStateSection(cols);
@@ -422,9 +425,79 @@ namespace NX10.Samples
             GUILayout.EndVertical();
         }
 
+        private void DrawLiveSdkSensorReadingsSection()
+        {
+            if (!DrawSectionHeader("2. Live SDK Sensor Readings", ref _expandSensors))
+            {
+                return;
+            }
+
+            GUILayout.BeginVertical(_cardStyle);
+            try
+            {
+                NX10SensorSnapshot snap = NX10SDK.GetSensorSnapshot();
+
+                GUILayout.Label(
+                    "Closed Batches: " + snap.SessionClosedBatches
+                    + " (SensorBlocks: " + snap.SessionClosedSensorBlocks
+                    + ", TouchBatches: " + snap.SessionClosedTouchBatches + ")"
+                    + " | Uploaded 2xx: " + snap.TotalUploadedBatches2xx
+                    + " (Last HTTP: " + snap.LastUploadStatusCode + ")",
+                    _labelStyle);
+
+                GUILayout.Space(4f);
+                GUILayout.Label(FormatSdkMotionLine("Accel", in snap.Accelerometer), _mutedLabelStyle);
+                GUILayout.Label(FormatSdkMotionLine("Gyro", in snap.Gyroscope), _mutedLabelStyle);
+                GUILayout.Label(FormatSdkMotionLine("Gravity", in snap.Gravity), _mutedLabelStyle);
+                GUILayout.Label(FormatSdkMotionLine("Mag", in snap.Magnetometer), _mutedLabelStyle);
+                GUILayout.Label(FormatSdkTouchLine(in snap.Touch), _mutedLabelStyle);
+            }
+            catch (Exception ex)
+            {
+                GUILayout.Label("SDK sensor snapshot error: " + ex.Message, _mutedLabelStyle);
+            }
+
+            GUILayout.EndVertical();
+        }
+
+        private static string FormatSdkMotionLine(string label, in NX10MotionChannelReading r)
+        {
+            if (!r.HasSample)
+            {
+                return label + ": <no SDK samples> (Win: " + r.WindowSamples + " | Sess: " + r.SessionSamples + ")";
+            }
+
+            string fallback = r.FallbackReason != FallbackReason.Unspecified
+                ? " [" + r.FallbackReason + "]"
+                : string.Empty;
+
+            return label + ": ("
+                + r.X.ToString("F3") + ", " + r.Y.ToString("F3") + ", " + r.Z.ToString("F3") + ") "
+                + r.Unit + " | " + r.Source + fallback
+                + " (Win: " + r.WindowSamples + " | Sess: " + r.SessionSamples + ")";
+        }
+
+        private static string FormatSdkTouchLine(in NX10TouchReading t)
+        {
+            string counts = " (Contacts: " + t.WindowContacts
+                + " | Win: " + t.WindowSamples
+                + " | Sess: " + t.SessionSamples + ")";
+
+            if (!t.HasSample)
+            {
+                return "Touch (" + t.Mode + "): <no SDK touch samples>" + counts;
+            }
+
+            string pressure = t.HasPressure ? t.Pressure.ToString("F2") : "n/a";
+            return "Touch (" + t.Mode + "): #" + t.FingerId + " " + t.Phase
+                + " pos=(" + t.X.ToString("F1") + ", " + t.Y.ToString("F1") + ")"
+                + " sz=(" + t.SizeMajor.ToString("F1") + ", " + t.SizeMinor.ToString("F1") + ")"
+                + " p=" + pressure + counts;
+        }
+
         private void DrawCoreEventsSection(int cols)
         {
-            if (!DrawSectionHeader("2. Core Events (All 58)", ref _expandCoreEvents))
+            if (!DrawSectionHeader("3. Core Events (All 58)", ref _expandCoreEvents))
             {
                 return;
             }
@@ -608,7 +681,7 @@ namespace NX10.Samples
 
         private void DrawStateSection(int cols)
         {
-            if (!DrawSectionHeader("3. State & Attributes", ref _expandState))
+            if (!DrawSectionHeader("4. State & Attributes", ref _expandState))
             {
                 return;
             }
@@ -691,7 +764,7 @@ namespace NX10.Samples
 
         private void DrawAdPropensityAndDiagnosticsSection(in NX10StatusSnapshot s)
         {
-            if (!DrawSectionHeader("4. Ad Propensity & Full Diagnostics", ref _expandAdPropensityAndDiagnostics))
+            if (!DrawSectionHeader("5. Ad Propensity & Full Diagnostics", ref _expandAdPropensityAndDiagnostics))
             {
                 return;
             }
@@ -756,7 +829,7 @@ namespace NX10.Samples
 
         private void DrawSimulatorAndExportSection(int cols)
         {
-            if (!DrawSectionHeader("5. Simulator & Offline Export", ref _expandSimulator))
+            if (!DrawSectionHeader("6. Simulator & Offline Export", ref _expandSimulator))
             {
                 return;
             }
@@ -795,7 +868,7 @@ namespace NX10.Samples
 
         private void DrawLogSection()
         {
-            if (!DrawSectionHeader("6. Activity Log (" + _logLines.Count + ")", ref _expandLogs))
+            if (!DrawSectionHeader("7. Activity Log (" + _logLines.Count + ")", ref _expandLogs))
             {
                 return;
             }

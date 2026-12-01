@@ -2,6 +2,15 @@
 
 All notable changes to the NX10 Unity SDK (`com.nx10.unity-sdk`) are documented in this file.
 
+## [2.1.1] - 2026-12-01
+
+### Added
+- **Zero-GC Live SDK Sensor Snapshot (`NX10SDK.GetSensorSnapshot()`):**
+  - Added public read-only value structs `NX10MotionChannelReading`, `NX10TouchReading`, and `NX10SensorSnapshot` (`Runtime/NX10SensorSnapshot.cs`) reporting the exact latest SDK-ingested `(X, Y, Z)`, `Unit`, `CaptureSource`, `FallbackReason`, `WindowSamples`, and cumulative `SessionSamples` for Accelerometer, Gyroscope, Gravity, Magnetometer, and Touch (with zero hot-path allocations).
+  - Tracked session closed-batch proof counters (`SessionClosedBatches`, `SessionClosedSensorBlocks`, `SessionClosedTouchBatches`) in `NX10Runtime` and `2xx` upload proof counters (`TotalUploadedBatches2xx`, `LastUploadStatusCode`) in `NX10TransportCoordinator`.
+  - Updated `Samples~/StageTestHarness/NX10StageTestPanel.cs` with an expanded `"2. Live SDK Sensor Readings"` section driven purely by `NX10SDK.GetSensorSnapshot()`.
+  - Added `Milestone28SensorSnapshotTests` verifying pre-session defaults, live motion/touch ingestion, window-close persistence of last reading & session counts, `2xx` upload counters, disabled (`*_hz == 0`) sensor gating, and new-session resets.
+
 ## [2.1.0] - 2026-12-01
 
 ### Added

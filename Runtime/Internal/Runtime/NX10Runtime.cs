@@ -16,7 +16,7 @@ namespace NX10.Internal.Runtime
 {
     public sealed class NX10RuntimeOptions
     {
-        public SdkVersion SdkVersion = new SdkVersion(2, 1, 0);
+        public SdkVersion SdkVersion = new SdkVersion(2, 1, 1);
         public string StorageBaseDirectory;
         public IClockSource ClockSource;
         public IHttpTransport HttpTransport;
@@ -184,6 +184,11 @@ namespace NX10.Internal.Runtime
         private bool _hasActiveControlPlaneSession;
         private long _currentSessionCollectedUs;
         private CollectionHistory _activeSessionSentHistory;
+
+        // Per-session closed batch & sensor-block counters (preserved after StopSession until next session start)
+        private uint _sessionClosedBatches;
+        private uint _sessionClosedSensorBlocks;
+        private uint _sessionClosedTouchBatches;
 
         // Ad propensity inference & advance .sentis model lifecycle (Decision 189)
         private bool _isAdPropensityPermitted;
@@ -1726,6 +1731,33 @@ namespace NX10.Internal.Runtime
             }
         }
 
+        public NX10SensorSnapshot GetSensorSnapshot()
+        {
+            if (_isShutdown)
+            {
+                return default;
+            }
+
+            try
+            {
+                return new NX10SensorSnapshot(
+                    accelerometer: _motionAggregator.GetChannelReading(Sensor.Accelerometer),
+                    gyroscope: _motionAggregator.GetChannelReading(Sensor.Gyroscope),
+                    gravity: _motionAggregator.GetChannelReading(Sensor.Gravity),
+                    magnetometer: _motionAggregator.GetChannelReading(Sensor.Magnetometer),
+                    touch: _touchAggregator.GetTouchReading(),
+                    sessionClosedBatches: _sessionClosedBatches,
+                    sessionClosedSensorBlocks: _sessionClosedSensorBlocks,
+                    sessionClosedTouchBatches: _sessionClosedTouchBatches,
+                    totalUploadedBatches2xx: _transport.TotalUploadedBatches2xx,
+                    lastUploadStatusCode: _transport.LastUploadStatusCode);
+            }
+            catch
+            {
+                return default;
+            }
+        }
+
         public NX10StatusSnapshot GetStatusSnapshot()
         {
             try
@@ -1869,6 +1901,10 @@ namespace NX10.Internal.Runtime
                 {
                     return;
                 }
+
+                _sessionClosedBatches = 0u;
+                _sessionClosedSensorBlocks = 0u;
+                _sessionClosedTouchBatches = 0u;
 
                 // Count every Control Plane session start (even non-collecting / demo) per session.proto lines 70-82,
                 // strictly scoped to the session's target environment (Staging vs Production).
@@ -2020,6 +2056,21 @@ namespace NX10.Internal.Runtime
                         featSnap.RunningCollectedSeconds = (ulong)(_currentSessionCollectedUs / 1000000L);
                         _worker.EnqueueSaveModelFeatures(_activeControlPlaneEnvironment, featSnap);
                     }
+                }
+
+                if (_sessionClosedBatches < uint.MaxValue)
+                {
+                    _sessionClosedBatches++;
+                }
+
+                uint blockCount = (uint)closedBatch.SensorBlocks.Count;
+                _sessionClosedSensorBlocks = (uint.MaxValue - _sessionClosedSensorBlocks) < blockCount
+                    ? uint.MaxValue
+                    : _sessionClosedSensorBlocks + blockCount;
+
+                if (closedBatch.Touch != null && _sessionClosedTouchBatches < uint.MaxValue)
+                {
+                    _sessionClosedTouchBatches++;
                 }
 
                 bool compress = _transport.ActiveSettings != null && _transport.ActiveSettings.Compress;

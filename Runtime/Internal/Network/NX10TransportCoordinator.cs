@@ -60,6 +60,8 @@ namespace NX10.Internal.Network
         private long _nextUploadRetrySteadyMs;
 
         private string _lastStatusDetail = string.Empty;
+        private uint _totalUploadedBatches2xx;
+        private long _lastUploadStatusCode;
         private Action<SessionStartResult> _pendingStartCallback;
         private uint _pendingStartCallbackGeneration;
         private NX10Environment _pendingStartCallbackEnv;
@@ -125,6 +127,16 @@ namespace NX10.Internal.Network
         public string ControlPlaneBaseUrl
         {
             get { return _controlPlaneBaseUrl; }
+        }
+
+        public uint TotalUploadedBatches2xx
+        {
+            get { return _totalUploadedBatches2xx; }
+        }
+
+        public long LastUploadStatusCode
+        {
+            get { return _lastUploadStatusCode; }
         }
 
         public string BatchEndpoint
@@ -741,12 +753,18 @@ namespace NX10.Internal.Network
         private void HandleUploadResponse(PreparedUpload prepared, HttpResponseResult result)
         {
             _uploadInFlight = false;
+            _lastUploadStatusCode = result.StatusCode;
 
             try
             {
                 // 2xx: intake's queue holds the batch -> delete copy & reset both retry and 401 backoff counters.
                 if (result.StatusCode >= 200L && result.StatusCode < 300L)
                 {
+                    if (_totalUploadedBatches2xx < uint.MaxValue)
+                    {
+                        _totalUploadedBatches2xx++;
+                    }
+
                     if (result.Body != null && result.BodyLength > 0)
                     {
                         BatchProtobufCodec.TryDecodeUploadResponse(result.Body, 0, result.BodyLength, out _);
