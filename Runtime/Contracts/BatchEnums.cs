@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Asparagus.Sdk.Contracts
+namespace NX10.Contracts
 {
     public enum Platform
     {

@@ -1,6 +1,6 @@
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Network
+namespace NX10.Internal.Network
 {
     /// <summary>
     /// Explicit session bootstrap override for stage testing while <c>/routes/asparagus/sessions/start</c>

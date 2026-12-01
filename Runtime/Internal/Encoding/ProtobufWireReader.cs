@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Asparagus.Sdk.Internal.Encoding
+namespace NX10.Internal.Encoding
 {
     /// <summary>
     /// Bounds-safe, non-throwing Protobuf binary wire reader implemented as a value type

@@ -1,3 +1,3 @@
-# Asparagus SDK — Preserve native Android sensor plugin class and static JNI methods
--keep class com.asparagus.sdk.AsparagusSensorPlugin { *; }
--keepclassmembers class com.asparagus.sdk.AsparagusSensorPlugin { *; }
+# NX10 Unity SDK — Preserve native Android sensor plugin class and static JNI methods
+-keep class com.nx10.sdk.NX10SensorPlugin { *; }
+-keepclassmembers class com.nx10.sdk.NX10SensorPlugin { *; }

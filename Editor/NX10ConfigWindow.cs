@@ -2,8 +2,8 @@
 using System;
 using System.IO;
 using System.Text;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Encoding;
+using NX10.Contracts;
+using NX10.Internal.Encoding;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -12,24 +12,24 @@ using UnityEngine.UIElements;
 using UnityEditor.UIElements;
 #endif
 
-namespace Asparagus.Sdk.Editor
+namespace NX10.Editor
 {
     /// <summary>
-    /// Branded UI Toolkit configuration window for <see cref="AsparagusConfig"/>
-    /// (<c>Assets/NX10/Resources/AsparagusConfig.asset</c>).
-    /// Open via <b>Tools -&gt; Asparagus SDK -&gt; Configuration</b> or
-    /// <b>Window -&gt; Asparagus SDK -&gt; Configuration</b>.
+    /// Branded UI Toolkit configuration window for <see cref="NX10Config"/>
+    /// (<c>Assets/NX10/Resources/NX10Config.asset</c>).
+    /// Open via <b>Tools -&gt; NX10 SDK -&gt; Configuration</b> or
+    /// <b>Window -&gt; NX10 SDK -&gt; Configuration</b>.
     /// </summary>
-    public sealed class AsparagusConfigWindow : EditorWindow
+    public sealed class NX10ConfigWindow : EditorWindow
     {
-        private const string PackageEditorRoot = "Packages/com.nx10.asparagus/Editor/";
-        private const string StylesheetFileName = "AsparagusConfigWindow.uss";
+        private const string PackageEditorRoot = "Packages/com.nx10.unity-sdk/Editor/";
+        private const string StylesheetFileName = "NX10ConfigWindow.uss";
         private const string LogoFileName = "nx10_logo.png";
         private const int ConnectionTestTimeoutSeconds = 15;
 
-        private AsparagusConfig _config;
-        private AsparagusConfiguration _baseline = new AsparagusConfiguration();
-        private AsparagusConfiguration _working = new AsparagusConfiguration();
+        private NX10Config _config;
+        private NX10Configuration _baseline = new NX10Configuration();
+        private NX10Configuration _working = new NX10Configuration();
         private bool _revealKeys;
         private string _targetGitIgnorePath = string.Empty;
 
@@ -57,22 +57,22 @@ namespace Asparagus.Sdk.Editor
         // Active non-blocking connection test state
         private UnityWebRequest _activeTestRequest;
         private UnityWebRequestAsyncOperation _activeTestOperation;
-        private AsparagusEnvironment _activeTestEnvironment;
+        private NX10Environment _activeTestEnvironment;
         private bool _isPollingConnectionTest;
 
         public static void Open()
         {
             try
             {
-                AsparagusConfigWindow window = GetWindow<AsparagusConfigWindow>();
+                NX10ConfigWindow window = GetWindow<NX10ConfigWindow>();
                 window.minSize = new Vector2(420f, 560f);
-                window.titleContent = new GUIContent(window.hasUnsavedChanges ? "Asparagus Config*" : "Asparagus Config");
+                window.titleContent = new GUIContent(window.hasUnsavedChanges ? "NX10 Config*" : "NX10 Config");
                 window.Show();
                 window.Focus();
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[Asparagus SDK] Failed to open Asparagus Configuration Window: " + ex.Message);
+                Debug.LogWarning("[NX10 SDK] Failed to open NX10 Configuration Window: " + ex.Message);
             }
         }
 
@@ -80,7 +80,7 @@ namespace Asparagus.Sdk.Editor
         {
             try
             {
-                saveChangesMessage = "You have unsaved Asparagus SDK configuration changes. Save before closing?";
+                saveChangesMessage = "You have unsaved NX10 SDK configuration changes. Save before closing?";
                 VisualElement root = rootVisualElement;
                 root.Clear();
 
@@ -110,7 +110,7 @@ namespace Asparagus.Sdk.Editor
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[Asparagus SDK] Failed to build Asparagus Configuration UI: " + ex.Message);
+                Debug.LogWarning("[NX10 SDK] Failed to build NX10 Configuration UI: " + ex.Message);
             }
         }
 
@@ -120,12 +120,12 @@ namespace Asparagus.Sdk.Editor
             {
                 if (_config == null)
                 {
-                    _config = AsparagusConfigInitializer.GetOrCreateConfigAsset(saveIfCreated: true);
+                    _config = NX10ConfigInitializer.GetOrCreateConfigAsset(saveIfCreated: true);
                 }
 
                 if (_config != null)
                 {
-                    Undo.RecordObject(_config, "Save Asparagus SDK Configuration");
+                    Undo.RecordObject(_config, "Save NX10 SDK Configuration");
                     SerializedObject serialized = new SerializedObject(_config);
 
                     SetEnumProperty(serialized, "_environmentMode", (int)_working.EnvironmentMode);
@@ -152,7 +152,7 @@ namespace Asparagus.Sdk.Editor
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[Asparagus SDK] Failed to save AsparagusConfig changes: " + ex.Message);
+                Debug.LogWarning("[NX10 SDK] Failed to save NX10Config changes: " + ex.Message);
             }
         }
 
@@ -172,7 +172,7 @@ namespace Asparagus.Sdk.Editor
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[Asparagus SDK] Failed to discard AsparagusConfig changes: " + ex.Message);
+                Debug.LogWarning("[NX10 SDK] Failed to discard NX10Config changes: " + ex.Message);
             }
         }
 
@@ -188,8 +188,8 @@ namespace Asparagus.Sdk.Editor
 
         private void LoadConfigModel()
         {
-            _config = AsparagusConfigInitializer.GetOrCreateConfigAsset(saveIfCreated: true);
-            _baseline = _config != null ? _config.ToConfiguration() : new AsparagusConfiguration();
+            _config = NX10ConfigInitializer.GetOrCreateConfigAsset(saveIfCreated: true);
+            _baseline = _config != null ? _config.ToConfiguration() : new NX10Configuration();
             _working = _baseline.Clone();
         }
 
@@ -216,7 +216,7 @@ namespace Asparagus.Sdk.Editor
             VisualElement textCol = new VisualElement();
             textCol.AddToClassList("header-text-col");
 
-            Label title = new Label("Asparagus SDK");
+            Label title = new Label("NX10 SDK");
             title.AddToClassList("header-title");
             textCol.Add(title);
 
@@ -230,10 +230,10 @@ namespace Asparagus.Sdk.Editor
             VisualElement assetBar = new VisualElement();
             assetBar.AddToClassList("asset-bar");
 
-            string assetPath = _config != null ? AssetDatabase.GetAssetPath(_config) : AsparagusConfig.DefaultAssetPath;
+            string assetPath = _config != null ? AssetDatabase.GetAssetPath(_config) : NX10Config.DefaultAssetPath;
             if (string.IsNullOrEmpty(assetPath))
             {
-                assetPath = AsparagusConfig.DefaultAssetPath;
+                assetPath = NX10Config.DefaultAssetPath;
             }
 
             _assetPathLabel = new Label("Asset: " + assetPath);
@@ -261,14 +261,14 @@ namespace Asparagus.Sdk.Editor
             _gitWarningBanner.Add(title);
 
             _gitWarningBody = new Label(
-                "Assets/NX10/Resources/AsparagusConfig.asset is not currently ignored by .gitignore. "
-                + "Add **/AsparagusConfig.asset so deployment API keys are never committed.");
+                "Assets/NX10/Resources/NX10Config.asset is not currently ignored by .gitignore. "
+                + "Add **/NX10Config.asset so deployment API keys are never committed.");
             _gitWarningBody.AddToClassList("warning-body");
             _gitWarningBanner.Add(_gitWarningBody);
 
             Button fixButton = new Button(OnAddToGitIgnoreClicked)
             {
-                text = "Add **/AsparagusConfig.asset to .gitignore"
+                text = "Add **/NX10Config.asset to .gitignore"
             };
             fixButton.AddToClassList("warning-button");
             _gitWarningBanner.Add(fixButton);
@@ -330,9 +330,9 @@ namespace Asparagus.Sdk.Editor
 
             Label envHint = new Label(
                 "Leave blank to fall back to environment variables: "
-                + AsparagusConfiguration.StagingApiKeyEnvVar + ", "
-                + AsparagusConfiguration.ProductionApiKeyEnvVar + ", or "
-                + AsparagusConfiguration.FallbackApiKeyEnvVar + ".");
+                + NX10Configuration.StagingApiKeyEnvVar + ", "
+                + NX10Configuration.ProductionApiKeyEnvVar + ", or "
+                + NX10Configuration.FallbackApiKeyEnvVar + ".");
             envHint.AddToClassList("hint-label");
             card.Add(envHint);
         }
@@ -347,7 +347,7 @@ namespace Asparagus.Sdk.Editor
             {
                 try
                 {
-                    if (evt.newValue is AsparagusEnvironmentMode mode)
+                    if (evt.newValue is NX10EnvironmentMode mode)
                     {
                         _working.EnvironmentMode = mode;
                         RefreshRoutingRowsState();
@@ -415,7 +415,7 @@ namespace Asparagus.Sdk.Editor
             {
                 try
                 {
-                    if (evt.newValue is AsparagusLogLevel level)
+                    if (evt.newValue is NX10LogLevel level)
                     {
                         _working.DeveloperLogLevel = level;
                         RefreshDirtyState();
@@ -445,14 +445,14 @@ namespace Asparagus.Sdk.Editor
             VisualElement buttonRow = new VisualElement();
             buttonRow.AddToClassList("button-row");
 
-            _testStagingButton = new Button(() => StartConnectionTest(AsparagusEnvironment.Staging))
+            _testStagingButton = new Button(() => StartConnectionTest(NX10Environment.Staging))
             {
                 text = "Test Staging Key"
             };
             _testStagingButton.AddToClassList("secondary-button");
             buttonRow.Add(_testStagingButton);
 
-            _testProductionButton = new Button(() => StartConnectionTest(AsparagusEnvironment.Production))
+            _testProductionButton = new Button(() => StartConnectionTest(NX10Environment.Production))
             {
                 text = "Test Production Key"
             };
@@ -489,7 +489,7 @@ namespace Asparagus.Sdk.Editor
 
             parent.Add(actionRow);
 
-            Label versionLabel = new Label("Asparagus SDK v" + AsparagusSDK.SdkVersion);
+            Label versionLabel = new Label("NX10 SDK v" + NX10SDK.SdkVersion);
             versionLabel.AddToClassList("footer");
             parent.Add(versionLabel);
         }
@@ -510,8 +510,8 @@ namespace Asparagus.Sdk.Editor
         private static EnumField BuildRouteRow(
             VisualElement parent,
             string labelText,
-            AsparagusEnvironment initialValue,
-            Action<AsparagusEnvironment> onChanged)
+            NX10Environment initialValue,
+            Action<NX10Environment> onChanged)
         {
             VisualElement row = new VisualElement();
             row.AddToClassList("route-row");
@@ -526,7 +526,7 @@ namespace Asparagus.Sdk.Editor
             {
                 try
                 {
-                    if (evt.newValue is AsparagusEnvironment env && onChanged != null)
+                    if (evt.newValue is NX10Environment env && onChanged != null)
                     {
                         onChanged(env);
                     }
@@ -561,7 +561,7 @@ namespace Asparagus.Sdk.Editor
                 return;
             }
 
-            bool autoMode = _working.EnvironmentMode == AsparagusEnvironmentMode.Automatic;
+            bool autoMode = _working.EnvironmentMode == NX10EnvironmentMode.Automatic;
             _routingRowsContainer.SetEnabled(autoMode);
             _routingRowsContainer.EnableInClassList("route-dimmed", !autoMode);
         }
@@ -583,7 +583,7 @@ namespace Asparagus.Sdk.Editor
         {
             bool changed = HasUnsavedChanges();
             hasUnsavedChanges = changed;
-            titleContent = new GUIContent(changed ? "Asparagus Config*" : "Asparagus Config");
+            titleContent = new GUIContent(changed ? "NX10 Config*" : "NX10 Config");
             if (_saveButton != null) _saveButton.SetEnabled(changed);
             if (_discardButton != null) _discardButton.SetEnabled(changed);
         }
@@ -598,14 +598,14 @@ namespace Asparagus.Sdk.Editor
             try
             {
                 string projectRoot = Directory.GetParent(Application.dataPath)?.FullName ?? Directory.GetCurrentDirectory();
-                bool isProtected = AsparagusConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(projectRoot, out _targetGitIgnorePath);
+                bool isProtected = NX10ConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(projectRoot, out _targetGitIgnorePath);
                 _gitWarningBanner.style.display = isProtected ? DisplayStyle.None : DisplayStyle.Flex;
 
                 if (!isProtected && _gitWarningBody != null && !string.IsNullOrEmpty(_targetGitIgnorePath))
                 {
                     _gitWarningBody.text =
-                        "Assets/NX10/Resources/AsparagusConfig.asset is not ignored by Git. "
-                        + "Click below to add **/AsparagusConfig.asset to " + _targetGitIgnorePath + ".";
+                        "Assets/NX10/Resources/NX10Config.asset is not ignored by Git. "
+                        + "Click below to add **/NX10Config.asset to " + _targetGitIgnorePath + ".";
                 }
             }
             catch
@@ -620,7 +620,7 @@ namespace Asparagus.Sdk.Editor
             {
                 if (_config == null)
                 {
-                    _config = AsparagusConfigInitializer.GetOrCreateConfigAsset(saveIfCreated: true);
+                    _config = NX10ConfigInitializer.GetOrCreateConfigAsset(saveIfCreated: true);
                 }
 
                 if (_config != null)
@@ -637,7 +637,7 @@ namespace Asparagus.Sdk.Editor
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[Asparagus SDK] Failed to ping AsparagusConfig asset: " + ex.Message);
+                Debug.LogWarning("[NX10 SDK] Failed to ping NX10Config asset: " + ex.Message);
             }
         }
 
@@ -648,39 +648,39 @@ namespace Asparagus.Sdk.Editor
                 if (string.IsNullOrEmpty(_targetGitIgnorePath))
                 {
                     string projectRoot = Directory.GetParent(Application.dataPath)?.FullName ?? Directory.GetCurrentDirectory();
-                    AsparagusConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(projectRoot, out _targetGitIgnorePath);
+                    NX10ConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(projectRoot, out _targetGitIgnorePath);
                 }
 
-                if (AsparagusConfigGitIgnoreUtility.EnsureConfigInGitIgnore(_targetGitIgnorePath))
+                if (NX10ConfigGitIgnoreUtility.EnsureConfigInGitIgnore(_targetGitIgnorePath))
                 {
                     RefreshGitWarningBanner();
                 }
                 else
                 {
-                    Debug.LogWarning("[Asparagus SDK] Could not update .gitignore at: " + _targetGitIgnorePath);
+                    Debug.LogWarning("[NX10 SDK] Could not update .gitignore at: " + _targetGitIgnorePath);
                 }
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[Asparagus SDK] Failed to update .gitignore: " + ex.Message);
+                Debug.LogWarning("[NX10 SDK] Failed to update .gitignore: " + ex.Message);
             }
         }
 
-        private void StartConnectionTest(AsparagusEnvironment env)
+        private void StartConnectionTest(NX10Environment env)
         {
             try
             {
                 CancelActiveConnectionTest();
 
-                string envLabel = env == AsparagusEnvironment.Production ? "Production" : "Staging";
+                string envLabel = env == NX10Environment.Production ? "Production" : "Staging";
                 string apiKey = _working.ResolveApiKeyForEnvironment(env);
                 if (string.IsNullOrEmpty(apiKey))
                 {
                     SetTestStatus(
                         envLabel + " key is empty. Enter a " + envLabel + " API key above or set "
-                        + (env == AsparagusEnvironment.Production
-                            ? AsparagusConfiguration.ProductionApiKeyEnvVar
-                            : AsparagusConfiguration.StagingApiKeyEnvVar)
+                        + (env == NX10Environment.Production
+                            ? NX10Configuration.ProductionApiKeyEnvVar
+                            : NX10Configuration.StagingApiKeyEnvVar)
                         + ".",
                         "status-err");
                     return;
@@ -695,7 +695,7 @@ namespace Asparagus.Sdk.Editor
                     BuildNumber = "editor-config-test",
                     Demo = false
                 };
-                requestModel.SetSdkVersion(AsparagusSDK.SdkVersion);
+                requestModel.SetSdkVersion(NX10SDK.SdkVersion);
 
                 if (!SessionJsonCodec.TrySerializeSessionStartRequest(requestModel, out string jsonBody, out string serializeError))
                 {
@@ -703,7 +703,7 @@ namespace Asparagus.Sdk.Editor
                     return;
                 }
 
-                string url = AsparagusEndpoints.GetSessionStartUrl(env);
+                string url = NX10Endpoints.GetSessionStartUrl(env);
                 byte[] bodyBytes = System.Text.Encoding.UTF8.GetBytes(jsonBody);
 
                 UnityWebRequest webRequest = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST);
@@ -751,7 +751,7 @@ namespace Asparagus.Sdk.Editor
                 }
 
                 UnityWebRequest finishedRequest = _activeTestRequest;
-                AsparagusEnvironment env = _activeTestEnvironment;
+                NX10Environment env = _activeTestEnvironment;
                 _activeTestRequest = null;
                 _activeTestOperation = null;
                 StopPolling();
@@ -786,7 +786,7 @@ namespace Asparagus.Sdk.Editor
                     try { finishedRequest.Dispose(); } catch { }
                 }
 
-                ConnectionTestSummary summary = AsparagusConnectionTestFormatter.EvaluateResponse(
+                ConnectionTestSummary summary = NX10ConnectionTestFormatter.EvaluateResponse(
                     env,
                     statusCode,
                     responseBody,

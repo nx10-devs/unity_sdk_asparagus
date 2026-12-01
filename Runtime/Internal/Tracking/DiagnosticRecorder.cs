@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Encoding;
+using NX10.Contracts;
+using NX10.Internal.Encoding;
 
-namespace Asparagus.Sdk.Internal.Tracking
+namespace NX10.Internal.Tracking
 {
     /// <summary>
     /// Bounded, deduplicating, pooled per-window <see cref="Diagnostic"/> collector.

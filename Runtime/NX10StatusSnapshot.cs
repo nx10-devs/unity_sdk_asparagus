@@ -1,11 +1,11 @@
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk
+namespace NX10
 {
     /// <summary>
-    /// Allocation-free read-only snapshot of live Asparagus SDK state for diagnostics and test UIs.
+    /// Allocation-free read-only snapshot of live NX10 SDK state for diagnostics and test UIs.
     /// </summary>
-    public readonly struct AsparagusStatusSnapshot
+    public readonly struct NX10StatusSnapshot
     {
         public readonly bool IsInitialized;
         public readonly bool IsSessionActive;
@@ -42,7 +42,7 @@ namespace Asparagus.Sdk
         public readonly ulong HistoryCollectedSecondsBefore;
         public readonly uint HistoryLongestSessionSecondsBefore;
 
-        public readonly AsparagusEnvironment ActiveEnvironment;
+        public readonly NX10Environment ActiveEnvironment;
         public readonly string ControlPlaneBaseUrl;
         public readonly long SessionTouchSamples;
 
@@ -59,7 +59,7 @@ namespace Asparagus.Sdk
         public readonly bool HasBatchEndpoint;
         public readonly string LastStatusDetail;
 
-        public AsparagusStatusSnapshot(
+        public NX10StatusSnapshot(
             bool isInitialized,
             bool isSessionActive,
             bool isCollecting,
@@ -90,7 +90,7 @@ namespace Asparagus.Sdk
             uint historySessionsBefore = 0u,
             ulong historyCollectedSecondsBefore = 0UL,
             uint historyLongestSessionSecondsBefore = 0u,
-            AsparagusEnvironment activeEnvironment = AsparagusEnvironment.Staging,
+            NX10Environment activeEnvironment = NX10Environment.Staging,
             string controlPlaneBaseUrl = null,
             long sessionTouchSamples = 0L,
             AdPropensityStatus adPropensityStatus = AdPropensityStatus.NotPermitted,

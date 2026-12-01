@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using System.Text;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Encoding;
+using NX10.Contracts;
+using NX10.Internal.Encoding;
 
-namespace Asparagus.Sdk
+namespace NX10
 {
     /// <summary>
     /// Outcome classification for an Editor live Control Plane connection test.
@@ -17,7 +17,7 @@ namespace Asparagus.Sdk
     }
 
     /// <summary>
-    /// Fault-contained summary produced by <see cref="AsparagusConnectionTestFormatter.EvaluateResponse"/>.
+    /// Fault-contained summary produced by <see cref="NX10ConnectionTestFormatter.EvaluateResponse"/>.
     /// Never contains API keys or session bearer tokens.
     /// </summary>
     public readonly struct ConnectionTestSummary
@@ -44,19 +44,19 @@ namespace Asparagus.Sdk
     }
 
     /// <summary>
-    /// Pure-C# Git safety utility verifying whether <c>Assets/NX10/Resources/AsparagusConfig.asset</c>
+    /// Pure-C# Git safety utility verifying whether <c>Assets/NX10/Resources/NX10Config.asset</c>
     /// is ignored by <c>.gitignore</c> in the project root or up to 3 ancestor directories.
     /// </summary>
-    public static class AsparagusConfigGitIgnoreUtility
+    public static class NX10ConfigGitIgnoreUtility
     {
-        public const string CanonicalConfigRelativePath = "Assets/NX10/Resources/AsparagusConfig.asset";
-        public const string CanonicalIgnoreHeader = "# Asparagus SDK API keys (never commit secrets)";
-        public const string CanonicalAssetRule = "**/AsparagusConfig.asset";
-        public const string CanonicalMetaRule = "**/AsparagusConfig.asset.meta";
+        public const string CanonicalConfigRelativePath = "Assets/NX10/Resources/NX10Config.asset";
+        public const string CanonicalIgnoreHeader = "# NX10 SDK API keys (never commit secrets)";
+        public const string CanonicalAssetRule = "**/NX10Config.asset";
+        public const string CanonicalMetaRule = "**/NX10Config.asset.meta";
         private const int MaxAncestorDepth = 3;
 
         /// <summary>
-        /// Checks whether <c>Assets/NX10/Resources/AsparagusConfig.asset</c> under <paramref name="projectRootDir"/>
+        /// Checks whether <c>Assets/NX10/Resources/NX10Config.asset</c> under <paramref name="projectRootDir"/>
         /// is protected by a <c>.gitignore</c> rule in <paramref name="projectRootDir"/> or up to 3 ancestor
         /// directories. Returns <c>true</c> if the project does not appear to be inside a Git repository
         /// (no <c>.git</c> and no <c>.gitignore</c> found in the search chain).
@@ -141,7 +141,7 @@ namespace Asparagus.Sdk
         }
 
         /// <summary>
-        /// Idempotently appends <c>**/AsparagusConfig.asset</c> and <c>**/AsparagusConfig.asset.meta</c>
+        /// Idempotently appends <c>**/NX10Config.asset</c> and <c>**/NX10Config.asset.meta</c>
         /// to <paramref name="gitIgnoreFilePath"/>, preserving existing contents and trailing newlines.
         /// </summary>
         public static bool EnsureConfigInGitIgnore(string gitIgnoreFilePath)
@@ -506,15 +506,15 @@ namespace Asparagus.Sdk
     /// <summary>
     /// Formats live Control Plane connection test responses into clear, secret-free developer status messages.
     /// </summary>
-    public static class AsparagusConnectionTestFormatter
+    public static class NX10ConnectionTestFormatter
     {
         public static ConnectionTestSummary EvaluateResponse(
-            AsparagusEnvironment env,
+            NX10Environment env,
             long statusCode,
             string responseBody,
             string transportError)
         {
-            string envLabel = env == AsparagusEnvironment.Production ? "Production" : "Staging";
+            string envLabel = env == NX10Environment.Production ? "Production" : "Staging";
 
             try
             {

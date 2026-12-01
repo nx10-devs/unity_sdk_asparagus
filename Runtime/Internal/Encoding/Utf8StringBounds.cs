@@ -1,7 +1,7 @@
 using System.Text;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Encoding
+namespace NX10.Internal.Encoding
 {
     /// <summary>
     /// UTF-8 byte-length bounds helper guaranteeing valid UTF-8 truncation without splitting

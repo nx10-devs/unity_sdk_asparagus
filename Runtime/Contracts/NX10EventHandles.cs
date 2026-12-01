@@ -1,30 +1,30 @@
 using System;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk
+namespace NX10
 {
     /// <summary>
     /// Zero-allocation stateful lifecycle handle for an active ad (<c>ad_started</c> -&gt; <c>ad_finished</c> / <c>ad_revenue</c>).
     /// Backed by a ring-buffered token on <see cref="CoreEventSender"/> so <see cref="Finish"/> is idempotent even across struct copies,
     /// protecting Decision 209 <c>interstitial_quit_count</c> from accidental double-finishes.
     /// </summary>
-    public readonly struct AsparagusAdHandle
+    public readonly struct NX10AdHandle
     {
         private readonly CoreEventSender _sender;
         private readonly uint _token;
 
         public readonly string Id;
-        public readonly AsparagusAdType AdType;
+        public readonly NX10AdType AdType;
         public readonly string Placement;
         public readonly bool IsBanner;
         public readonly int? AdsInSet;
         public readonly int? AdNumber;
 
-        internal AsparagusAdHandle(
+        internal NX10AdHandle(
             CoreEventSender sender,
             uint token,
             string id,
-            AsparagusAdType adType,
+            NX10AdType adType,
             string placement,
             bool isBanner,
             int? adsInSet,
@@ -67,7 +67,7 @@ namespace Asparagus.Sdk
                 if (IsBanner)
                 {
                     _sender.AdFinished(
-                        AsparagusAdType.Banner.Value,
+                        NX10AdType.Banner.Value,
                         Placement,
                         completed: null,
                         adsInSet: null,
@@ -121,7 +121,7 @@ namespace Asparagus.Sdk
             }
         }
 
-        public AsparagusAdHandle StartNextAdInSet(bool completedCurrent = true)
+        public NX10AdHandle StartNextAdInSet(bool completedCurrent = true)
         {
             if (!IsValid || IsBanner)
             {
@@ -150,23 +150,23 @@ namespace Asparagus.Sdk
     /// Zero-allocation stateful lifecycle handle for a rewarded offer (<c>rewarded_offer_shown</c> -&gt; <c>rewarded_offer_hidden</c>).
     /// Idempotent across struct copies.
     /// </summary>
-    public readonly struct AsparagusOfferHandle
+    public readonly struct NX10OfferHandle
     {
         private readonly CoreEventSender _sender;
         private readonly uint _token;
 
         public readonly string Id;
-        public readonly AsparagusOfferType OfferType;
+        public readonly NX10OfferType OfferType;
         public readonly double Amount;
-        public readonly AsparagusOfferTrigger Trigger;
+        public readonly NX10OfferTrigger Trigger;
 
-        internal AsparagusOfferHandle(
+        internal NX10OfferHandle(
             CoreEventSender sender,
             uint token,
             string id,
-            AsparagusOfferType offerType,
+            NX10OfferType offerType,
             double amount,
-            AsparagusOfferTrigger trigger)
+            NX10OfferTrigger trigger)
         {
             _sender = sender;
             _token = token;
@@ -186,7 +186,7 @@ namespace Asparagus.Sdk
             get { return !IsValid || _sender.IsHandleTokenClosed(_token); }
         }
 
-        public bool Hide(AsparagusOfferHideReason reason)
+        public bool Hide(NX10OfferHideReason reason)
         {
             if (!IsValid || !reason.IsValid)
             {
@@ -215,7 +215,7 @@ namespace Asparagus.Sdk
     /// <c>game_level_succeeded</c> / <c>game_level_failed</c>) with automatic monotonic elapsed duration measurement.
     /// Idempotent across struct copies.
     /// </summary>
-    public readonly struct AsparagusLevelHandle
+    public readonly struct NX10LevelHandle
     {
         private readonly CoreEventSender _sender;
         private readonly uint _token;
@@ -225,7 +225,7 @@ namespace Asparagus.Sdk
         public readonly int? AttemptNumber;
         public readonly double? Difficulty;
 
-        internal AsparagusLevelHandle(
+        internal NX10LevelHandle(
             CoreEventSender sender,
             uint token,
             long startSteadyUs,
@@ -253,7 +253,7 @@ namespace Asparagus.Sdk
 
         public bool Succeed(
             double? score = null,
-            AsparagusLevelSuccessTrigger trigger = default,
+            NX10LevelSuccessTrigger trigger = default,
             double? durationSeconds = null)
         {
             if (!IsValid)
@@ -270,7 +270,7 @@ namespace Asparagus.Sdk
 
                 string effectiveTrigger = trigger.IsValid
                     ? trigger.Value
-                    : AsparagusLevelSuccessTrigger.ObjectiveMet.Value;
+                    : NX10LevelSuccessTrigger.ObjectiveMet.Value;
                 double effectiveDuration = durationSeconds.HasValue
                     ? durationSeconds.Value
                     : _sender.ComputeElapsedSeconds(_startSteadyUs);
@@ -286,7 +286,7 @@ namespace Asparagus.Sdk
 
         public bool Fail(
             double? score = null,
-            AsparagusLevelFailTrigger trigger = default,
+            NX10LevelFailTrigger trigger = default,
             double? durationSeconds = null)
         {
             if (!IsValid)
@@ -303,7 +303,7 @@ namespace Asparagus.Sdk
 
                 string effectiveTrigger = trigger.IsValid
                     ? trigger.Value
-                    : AsparagusLevelFailTrigger.PlayerDied.Value;
+                    : NX10LevelFailTrigger.PlayerDied.Value;
                 double effectiveDuration = durationSeconds.HasValue
                     ? durationSeconds.Value
                     : _sender.ComputeElapsedSeconds(_startSteadyUs);

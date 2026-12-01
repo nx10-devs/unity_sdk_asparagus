@@ -1,13 +1,13 @@
 #if ENABLE_INPUT_SYSTEM
 using System;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Time;
+using NX10.Contracts;
+using NX10.Internal.Time;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.LowLevel;
 
-namespace Asparagus.Sdk.Internal.Capture
+namespace NX10.Internal.Capture
 {
     /// <summary>
     /// Event-stream driven Unity Input System motion capture source (<c>CAPTURE_SOURCE_UNITY_EVENTS</c>).
@@ -264,7 +264,7 @@ namespace Asparagus.Sdk.Internal.Capture
                 {
                     if (_accDevice.acceleration.ReadValueFromEvent(eventPtr, out v))
                     {
-                        EnqueueSample(Asparagus.Sdk.Contracts.Sensor.Accelerometer, ValueUnit.G, eventPtr.time, v);
+                        EnqueueSample(NX10.Contracts.Sensor.Accelerometer, ValueUnit.G, eventPtr.time, v);
                     }
                     return;
                 }
@@ -273,7 +273,7 @@ namespace Asparagus.Sdk.Internal.Capture
                 {
                     if (_gyroDevice.angularVelocity.ReadValueFromEvent(eventPtr, out v))
                     {
-                        EnqueueSample(Asparagus.Sdk.Contracts.Sensor.Gyroscope, ValueUnit.RadiansPerSecond, eventPtr.time, v);
+                        EnqueueSample(NX10.Contracts.Sensor.Gyroscope, ValueUnit.RadiansPerSecond, eventPtr.time, v);
                     }
                     return;
                 }
@@ -282,7 +282,7 @@ namespace Asparagus.Sdk.Internal.Capture
                 {
                     if (_gravDevice.gravity.ReadValueFromEvent(eventPtr, out v))
                     {
-                        EnqueueSample(Asparagus.Sdk.Contracts.Sensor.Gravity, ValueUnit.G, eventPtr.time, v);
+                        EnqueueSample(NX10.Contracts.Sensor.Gravity, ValueUnit.G, eventPtr.time, v);
                     }
                     return;
                 }
@@ -291,7 +291,7 @@ namespace Asparagus.Sdk.Internal.Capture
                 {
                     if (_magDevice.magneticField.ReadValueFromEvent(eventPtr, out v))
                     {
-                        EnqueueSample(Asparagus.Sdk.Contracts.Sensor.Magnetometer, ValueUnit.Microtesla, eventPtr.time, v);
+                        EnqueueSample(NX10.Contracts.Sensor.Magnetometer, ValueUnit.Microtesla, eventPtr.time, v);
                     }
                 }
             }
@@ -301,7 +301,7 @@ namespace Asparagus.Sdk.Internal.Capture
             }
         }
 
-        private void EnqueueSample(Asparagus.Sdk.Contracts.Sensor sensor, ValueUnit unit, double eventTimeSec, Vector3 v)
+        private void EnqueueSample(NX10.Contracts.Sensor sensor, ValueUnit unit, double eventTimeSec, Vector3 v)
         {
             lock (_ringLock)
             {

@@ -1,6 +1,6 @@
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Capture
+namespace NX10.Internal.Capture
 {
     public interface IMotionSampleConsumer
     {

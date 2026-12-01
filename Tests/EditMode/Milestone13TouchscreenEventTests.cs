@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Asparagus.Sdk;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Capture;
-using Asparagus.Sdk.Internal.Encoding;
-using Asparagus.Sdk.Internal.Network;
-using Asparagus.Sdk.Internal.Runtime;
-using Asparagus.Sdk.Internal.Time;
+using NX10;
+using NX10.Contracts;
+using NX10.Internal.Capture;
+using NX10.Internal.Encoding;
+using NX10.Internal.Network;
+using NX10.Internal.Runtime;
+using NX10.Internal.Time;
 using NUnit.Framework;
 #if ENABLE_INPUT_SYSTEM
 using System.Runtime.InteropServices;
@@ -17,7 +17,7 @@ using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.Utilities;
 #endif
 
-namespace Asparagus.Sdk.Tests
+namespace NX10.Tests
 {
     [TestFixture]
     public sealed class Milestone13TouchscreenEventTests
@@ -27,15 +27,15 @@ namespace Asparagus.Sdk.Tests
         [SetUp]
         public void SetUp()
         {
-            _tempDir = Path.Combine(Path.GetTempPath(), "asparagus_m13_test_" + Guid.NewGuid().ToString("N"));
+            _tempDir = Path.Combine(Path.GetTempPath(), "nx10_m13_test_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tempDir);
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
         }
 
         [TearDown]
         public void TearDown()
         {
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
             try
             {
                 if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))
@@ -238,7 +238,7 @@ namespace Asparagus.Sdk.Tests
             Assert.AreEqual(3, agg.TotalTouchSampleCount);
             Assert.AreEqual(3L, agg.SessionTouchSampleCount);
 
-            Asparagus.Sdk.Contracts.Touch window1 = new Asparagus.Sdk.Contracts.Touch();
+            NX10.Contracts.Touch window1 = new NX10.Contracts.Touch();
             Assert.IsTrue(agg.FlushWindowTo(window1));
             Assert.AreEqual(0, agg.TotalTouchSampleCount, "Window touch count resets on FlushWindowTo");
             Assert.AreEqual(3L, agg.SessionTouchSampleCount, "Session touch count must persist across window flush");
@@ -260,7 +260,7 @@ namespace Asparagus.Sdk.Tests
             MockHttpTransport http = new MockHttpTransport();
             DynamicModeTouchSource touch = new DynamicModeTouchSource { CurrentTouchMode = TouchMode.EventsMerged };
 
-            using (AsparagusRuntime rt = new AsparagusRuntime(new AsparagusRuntimeOptions
+            using (NX10Runtime rt = new NX10Runtime(new NX10RuntimeOptions
             {
                 SdkVersion = new SdkVersion(1, 2, 1),
                 StorageBaseDirectory = _tempDir,
@@ -276,14 +276,14 @@ namespace Asparagus.Sdk.Tests
             }))
             {
                 http.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-tm-1", "tok-tm-1", clock.WallUtcMs));
-                Assert.IsTrue(rt.StartSession(AsparagusEnvironment.Staging, "stage-key"));
+                Assert.IsTrue(rt.StartSession(NX10Environment.Staging, "stage-key"));
 
                 // Window 1: TouchMode.EventsMerged with 2 samples
                 touch.QueueSample(new RawTouchSample(1u, TouchPhaseKind.Began, 1000000L, 100f, 200f, 16f, 12f, 0.5f, true));
                 touch.QueueSample(new RawTouchSample(1u, TouchPhaseKind.Ended, 1020000L, 110f, 210f, 16f, 12f, 0.5f, true));
                 rt.Tick();
 
-                AsparagusStatusSnapshot snap1 = rt.GetStatusSnapshot();
+                NX10StatusSnapshot snap1 = rt.GetStatusSnapshot();
                 Assert.AreEqual(2, snap1.WindowTouchSamples);
                 Assert.AreEqual(2L, snap1.SessionTouchSamples);
                 Assert.AreEqual(TouchMode.EventsMerged, snap1.ActiveTouchMode);
@@ -301,7 +301,7 @@ namespace Asparagus.Sdk.Tests
                 touch.QueueSample(new RawTouchSample(2u, TouchPhaseKind.Ended, 2040000L, 240f, 340f, 18f, 14f, 0.6f, true));
                 rt.Tick();
 
-                AsparagusStatusSnapshot snap2 = rt.GetStatusSnapshot();
+                NX10StatusSnapshot snap2 = rt.GetStatusSnapshot();
                 Assert.AreEqual(3, snap2.WindowTouchSamples);
                 Assert.AreEqual(5L, snap2.SessionTouchSamples);
                 Assert.AreEqual(TouchMode.Events, snap2.ActiveTouchMode);
@@ -491,7 +491,7 @@ namespace Asparagus.Sdk.Tests
 
                 source.DrainSamples(aggregator, clock.UnityTimeUs);
 
-                Asparagus.Sdk.Contracts.Touch windowTouch = new Asparagus.Sdk.Contracts.Touch();
+                NX10.Contracts.Touch windowTouch = new NX10.Contracts.Touch();
                 Assert.IsTrue(aggregator.FlushWindowTo(windowTouch));
                 Assert.AreEqual(2, windowTouch.Contacts.Count, "Interleaved fingers 1 and 2 must produce 2 distinct TouchContacts");
                 Assert.AreEqual(4L, aggregator.SessionTouchSampleCount);
@@ -653,7 +653,7 @@ namespace Asparagus.Sdk.Tests
                 Assert.AreEqual(2, aggregator.TotalTouchSampleCount);
                 Assert.AreEqual(2L, aggregator.SessionTouchSampleCount);
 
-                Asparagus.Sdk.Contracts.Touch windowTouch = new Asparagus.Sdk.Contracts.Touch();
+                NX10.Contracts.Touch windowTouch = new NX10.Contracts.Touch();
                 Assert.IsTrue(aggregator.FlushWindowTo(windowTouch));
                 Assert.AreEqual(TouchMode.Events, windowTouch.Mode);
                 Assert.AreEqual(1, windowTouch.Contacts.Count);

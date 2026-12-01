@@ -1,6 +1,6 @@
 using System;
 
-namespace Asparagus.Sdk.Contracts
+namespace NX10.Contracts
 {
     /// <summary>
     /// Canonical names of the five on-device features read by the ad propensity model
@@ -160,7 +160,7 @@ namespace Asparagus.Sdk.Contracts
     }
 
     /// <summary>
-    /// Three-state result returned by <c>AsparagusSDK.GetAdPropensity()</c>.
+    /// Three-state result returned by <c>NX10SDK.GetAdPropensity()</c>.
     /// </summary>
     public readonly struct AdPropensityResult : IEquatable<AdPropensityResult>
     {

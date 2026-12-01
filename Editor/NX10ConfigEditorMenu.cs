@@ -3,32 +3,32 @@ using System;
 using UnityEditor;
 using UnityEngine;
 
-namespace Asparagus.Sdk.Editor
+namespace NX10.Editor
 {
     /// <summary>
-    /// Unity Editor menu commands for opening the branded Asparagus SDK Configuration Window
-    /// or selecting <c>Assets/NX10/Resources/AsparagusConfig.asset</c> in the Project view.
+    /// Unity Editor menu commands for opening the branded NX10 SDK Configuration Window
+    /// or selecting <c>Assets/NX10/Resources/NX10Config.asset</c> in the Project view.
     /// </summary>
-    public static class AsparagusConfigEditorMenu
+    public static class NX10ConfigEditorMenu
     {
-        [MenuItem("Tools/Asparagus SDK/Configuration", priority = 10)]
+        [MenuItem("Tools/NX10 SDK/Configuration", priority = 10)]
         public static void OpenConfigurationFromTools()
         {
             EditConfiguration();
         }
 
-        [MenuItem("Window/Asparagus SDK/Configuration", priority = 2000)]
+        [MenuItem("Window/NX10 SDK/Configuration", priority = 2000)]
         public static void OpenConfigurationFromWindow()
         {
             EditConfiguration();
         }
 
-        [MenuItem("Tools/Asparagus SDK/Select Config Asset", priority = 25)]
+        [MenuItem("Tools/NX10 SDK/Select Config Asset", priority = 25)]
         public static void SelectConfigAsset()
         {
             try
             {
-                AsparagusConfig config = AsparagusConfigInitializer.GetOrCreateConfigAsset(saveIfCreated: true);
+                NX10Config config = NX10ConfigInitializer.GetOrCreateConfigAsset(saveIfCreated: true);
                 if (config == null)
                 {
                     return;
@@ -40,23 +40,23 @@ namespace Asparagus.Sdk.Editor
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[Asparagus SDK] Failed to select AsparagusConfig asset: " + ex.Message);
+                Debug.LogWarning("[NX10 SDK] Failed to select NX10Config asset: " + ex.Message);
             }
         }
 
         /// <summary>
         /// Programmatic entry point (kept for backward compatibility) opening
-        /// <see cref="AsparagusConfigWindow"/>.
+        /// <see cref="NX10ConfigWindow"/>.
         /// </summary>
         public static void EditConfiguration()
         {
             try
             {
-                AsparagusConfigWindow.Open();
+                NX10ConfigWindow.Open();
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[Asparagus SDK] Failed to open Asparagus Configuration Window: " + ex.Message);
+                Debug.LogWarning("[NX10 SDK] Failed to open NX10 Configuration Window: " + ex.Message);
             }
         }
     }

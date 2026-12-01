@@ -2,12 +2,12 @@ using System;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
-using Asparagus.Sdk;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Runtime;
+using NX10;
+using NX10.Contracts;
+using NX10.Internal.Runtime;
 using NUnit.Framework;
 
-namespace Asparagus.Sdk.Tests.EditMode
+namespace NX10.Tests.EditMode
 {
     [TestFixture]
     public sealed class Milestone21EditorToolsAndReleaseTests
@@ -19,7 +19,7 @@ namespace Asparagus.Sdk.Tests.EditMode
         {
             _tempDir = Path.Combine(
                 Path.GetTempPath(),
-                "asparagus_m21_" + Guid.NewGuid().ToString("N"));
+                "nx10_m21_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tempDir);
         }
 
@@ -40,28 +40,49 @@ namespace Asparagus.Sdk.Tests.EditMode
         }
 
         [Test]
-        public void ReleaseVersion_And_CanonicalConfigPath_Match_1_4_0()
+        public void ReleaseVersion_And_CanonicalConfigPath_Match_2_0_0()
         {
-            Assert.AreEqual(new SdkVersion(1, 4, 0), AsparagusSDK.SdkVersion);
-            Assert.AreEqual(new SdkVersion(1, 4, 0), new AsparagusRuntimeOptions().SdkVersion);
+            Assert.AreEqual(new SdkVersion(2, 0, 0), NX10SDK.SdkVersion);
+            Assert.AreEqual(new SdkVersion(2, 0, 0), new NX10RuntimeOptions().SdkVersion);
 
-            Assert.AreEqual("Assets/NX10/Resources", AsparagusConfiguration.DefaultAssetFolder);
-            Assert.AreEqual("Assets/NX10/Resources/AsparagusConfig.asset", AsparagusConfiguration.DefaultAssetPath);
-            Assert.AreEqual("Assets/Resources/AsparagusConfig.asset", AsparagusConfiguration.LegacyAssetPath);
-            Assert.AreEqual("Assets/NX10/Resources/AsparagusConfig.asset", AsparagusConfigGitIgnoreUtility.CanonicalConfigRelativePath);
+            Assert.AreEqual("NX10", typeof(NX10SDK).Namespace);
+            Assert.AreEqual("Assets/NX10/Resources", NX10Configuration.DefaultAssetFolder);
+            Assert.AreEqual("Assets/NX10/Resources/NX10Config.asset", NX10Configuration.DefaultAssetPath);
+            Assert.AreEqual("Assets/Resources/NX10Config.asset", NX10Configuration.LegacyRootAssetPath);
+            Assert.AreEqual("Assets/NX10/Resources/NX10Config.asset", NX10ConfigGitIgnoreUtility.CanonicalConfigRelativePath);
+            Assert.AreEqual("/routes/asparagus/sessions/start", NX10Endpoints.SessionStartPath);
 
 #if UNITY_5_3_OR_NEWER
-            Assert.AreEqual("Assets/NX10/Resources", AsparagusConfig.DefaultAssetFolder);
-            Assert.AreEqual("Assets/NX10/Resources/AsparagusConfig.asset", AsparagusConfig.DefaultAssetPath);
-            Assert.AreEqual("Assets/Resources/AsparagusConfig.asset", AsparagusConfig.LegacyAssetPath);
+            Assert.AreEqual("NX10", typeof(NX10Config).Namespace);
+            Assert.AreEqual("Assets/NX10/Resources", NX10Config.DefaultAssetFolder);
+            Assert.AreEqual("Assets/NX10/Resources/NX10Config.asset", NX10Config.DefaultAssetPath);
+            Assert.AreEqual("Assets/Resources/NX10Config.asset", NX10Config.LegacyRootAssetPath);
 #endif
 
             string packageJsonPath = LocatePackageJson();
             Assert.IsTrue(File.Exists(packageJsonPath), "Expected package.json at: " + packageJsonPath);
             string packageJson = File.ReadAllText(packageJsonPath, Encoding.UTF8);
             Assert.IsTrue(
-                packageJson.IndexOf("\"version\": \"1.4.0\"", StringComparison.Ordinal) >= 0,
-                "Expected package.json version 1.4.0.");
+                packageJson.IndexOf("\"name\": \"com.nx10.unity-sdk\"", StringComparison.Ordinal) >= 0,
+                "Expected package.json name com.nx10.unity-sdk.");
+            Assert.IsTrue(
+                packageJson.IndexOf("\"version\": \"2.0.0\"", StringComparison.Ordinal) >= 0,
+                "Expected package.json version 2.0.0.");
+
+            string repoRoot = Path.GetDirectoryName(packageJsonPath);
+            string asmdefMetaPath = Path.Combine(repoRoot, "Runtime", "NX10.Sdk.asmdef.meta");
+            Assert.IsTrue(File.Exists(asmdefMetaPath), "Expected Runtime/NX10.Sdk.asmdef.meta");
+            string asmdefMeta = File.ReadAllText(asmdefMetaPath, Encoding.UTF8);
+            Assert.IsTrue(
+                asmdefMeta.IndexOf("guid: 48c140062cb74004b910e4db1ca6d62f", StringComparison.OrdinalIgnoreCase) >= 0,
+                "Expected preserved Runtime/NX10.Sdk.asmdef.meta GUID.");
+
+            string configMetaPath = Path.Combine(repoRoot, "Runtime", "Config", "NX10Config.cs.meta");
+            Assert.IsTrue(File.Exists(configMetaPath), "Expected Runtime/Config/NX10Config.cs.meta");
+            string configMeta = File.ReadAllText(configMetaPath, Encoding.UTF8);
+            Assert.IsTrue(
+                configMeta.IndexOf("guid: 2d7a9e15c4084f3982b1e6c35a9d7f44", StringComparison.OrdinalIgnoreCase) >= 0,
+                "Expected preserved Runtime/Config/NX10Config.cs.meta GUID.");
         }
 
         [Test]
@@ -72,7 +93,7 @@ namespace Asparagus.Sdk.Tests.EditMode
             Directory.CreateDirectory(Path.Combine(repoRoot, ".git"));
             Directory.CreateDirectory(projectRoot);
 
-            bool isProtected = AsparagusConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(
+            bool isProtected = NX10ConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(
                 projectRoot,
                 out string targetPath);
 
@@ -86,7 +107,7 @@ namespace Asparagus.Sdk.Tests.EditMode
             string standaloneProject = Path.Combine(_tempDir, "not_a_git_repo");
             Directory.CreateDirectory(standaloneProject);
 
-            bool isProtected = AsparagusConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(
+            bool isProtected = NX10ConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(
                 standaloneProject,
                 out string targetPath);
 
@@ -99,9 +120,9 @@ namespace Asparagus.Sdk.Tests.EditMode
         {
             string[] legacyRules =
             {
-                "**/Assets/Resources/AsparagusConfig.asset\n**/Assets/Resources/AsparagusConfig.asset.meta\n",
-                "Assets/Resources/AsparagusConfig.asset\nAssets/Resources/AsparagusConfig.asset.meta\n",
-                "# **/AsparagusConfig.asset\n**/Assets/Resources/AsparagusConfig.asset\n"
+                "**/Assets/Resources/NX10Config.asset\n**/Assets/Resources/NX10Config.asset.meta\n",
+                "Assets/Resources/NX10Config.asset\nAssets/Resources/NX10Config.asset.meta\n",
+                "# **/NX10Config.asset\n**/Assets/Resources/NX10Config.asset\n"
             };
 
             for (int i = 0; i < legacyRules.Length; i++)
@@ -111,11 +132,11 @@ namespace Asparagus.Sdk.Tests.EditMode
                 string gitIgnorePath = Path.Combine(repoRoot, ".gitignore");
                 File.WriteAllText(gitIgnorePath, legacyRules[i], new UTF8Encoding(false));
 
-                bool isProtected = AsparagusConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(
+                bool isProtected = NX10ConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(
                     repoRoot,
                     out string targetPath);
 
-                Assert.IsFalse(isProtected, "Legacy rule case " + i + " must NOT protect Assets/NX10/Resources/AsparagusConfig.asset.");
+                Assert.IsFalse(isProtected, "Legacy rule case " + i + " must NOT protect Assets/NX10/Resources/NX10Config.asset.");
                 Assert.AreEqual(gitIgnorePath, targetPath);
             }
         }
@@ -125,13 +146,13 @@ namespace Asparagus.Sdk.Tests.EditMode
         {
             string[] projectRootRules =
             {
-                "**/AsparagusConfig.asset",
-                "AsparagusConfig.asset",
-                "*AsparagusConfig.asset*",
+                "**/NX10Config.asset",
+                "NX10Config.asset",
+                "*NX10Config.asset*",
                 "**/NX10/Resources/**",
-                "**/Assets/NX10/Resources/AsparagusConfig.asset",
-                "Assets/NX10/Resources/AsparagusConfig.asset",
-                "**/Resources/AsparagusConfig.asset"
+                "**/Assets/NX10/Resources/NX10Config.asset",
+                "Assets/NX10/Resources/NX10Config.asset",
+                "**/Resources/NX10Config.asset"
             };
 
             for (int i = 0; i < projectRootRules.Length; i++)
@@ -143,7 +164,7 @@ namespace Asparagus.Sdk.Tests.EditMode
                     projectRootRules[i] + "\n",
                     new UTF8Encoding(false));
 
-                bool isProtected = AsparagusConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(
+                bool isProtected = NX10ConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(
                     repoRoot,
                     out string _);
 
@@ -153,11 +174,11 @@ namespace Asparagus.Sdk.Tests.EditMode
             // Parent repo root (e.g. monorepo with nested Unity project under unity-app/MyGame)
             string[] parentRepoRules =
             {
-                "**/AsparagusConfig.asset",
-                "AsparagusConfig.asset",
-                "**/Assets/NX10/Resources/AsparagusConfig.asset",
+                "**/NX10Config.asset",
+                "NX10Config.asset",
+                "**/Assets/NX10/Resources/NX10Config.asset",
                 "**/NX10/Resources/**",
-                "**/Resources/AsparagusConfig.asset"
+                "**/Resources/NX10Config.asset"
             };
 
             for (int i = 0; i < parentRepoRules.Length; i++)
@@ -171,7 +192,7 @@ namespace Asparagus.Sdk.Tests.EditMode
                     parentRepoRules[i] + "\n",
                     new UTF8Encoding(false));
 
-                bool isProtected = AsparagusConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(
+                bool isProtected = NX10ConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(
                     nestedUnityProject,
                     out string targetPath);
 
@@ -188,22 +209,22 @@ namespace Asparagus.Sdk.Tests.EditMode
             string gitIgnorePath = Path.Combine(repoRoot, ".gitignore");
             File.WriteAllText(
                 gitIgnorePath,
-                "Library/\n**/Assets/Resources/AsparagusConfig.asset",
+                "Library/\n**/Assets/Resources/NX10Config.asset",
                 new UTF8Encoding(false));
 
-            Assert.IsFalse(AsparagusConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(repoRoot, out string targetPath));
+            Assert.IsFalse(NX10ConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(repoRoot, out string targetPath));
             Assert.AreEqual(gitIgnorePath, targetPath);
 
-            Assert.IsTrue(AsparagusConfigGitIgnoreUtility.EnsureConfigInGitIgnore(targetPath));
-            Assert.IsTrue(AsparagusConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(repoRoot, out string _));
+            Assert.IsTrue(NX10ConfigGitIgnoreUtility.EnsureConfigInGitIgnore(targetPath));
+            Assert.IsTrue(NX10ConfigGitIgnoreUtility.IsConfigProtectedByGitIgnore(repoRoot, out string _));
 
             string afterFirst = File.ReadAllText(gitIgnorePath, Encoding.UTF8);
-            Assert.IsTrue(afterFirst.IndexOf("**/AsparagusConfig.asset", StringComparison.Ordinal) >= 0);
-            Assert.IsTrue(afterFirst.IndexOf("**/AsparagusConfig.asset.meta", StringComparison.Ordinal) >= 0);
+            Assert.IsTrue(afterFirst.IndexOf("**/NX10Config.asset", StringComparison.Ordinal) >= 0);
+            Assert.IsTrue(afterFirst.IndexOf("**/NX10Config.asset.meta", StringComparison.Ordinal) >= 0);
             Assert.IsTrue(afterFirst.IndexOf("Library/", StringComparison.Ordinal) >= 0);
 
             // Second call must be a clean no-op (idempotent).
-            Assert.IsTrue(AsparagusConfigGitIgnoreUtility.EnsureConfigInGitIgnore(targetPath));
+            Assert.IsTrue(NX10ConfigGitIgnoreUtility.EnsureConfigInGitIgnore(targetPath));
             string afterSecond = File.ReadAllText(gitIgnorePath, Encoding.UTF8);
             Assert.AreEqual(afterFirst, afterSecond);
         }
@@ -222,8 +243,8 @@ namespace Asparagus.Sdk.Tests.EditMode
                 + "\"settings_label\":\"stage-default\""
                 + "}}";
 
-            ConnectionTestSummary collecting = AsparagusConnectionTestFormatter.EvaluateResponse(
-                AsparagusEnvironment.Staging,
+            ConnectionTestSummary collecting = NX10ConnectionTestFormatter.EvaluateResponse(
+                NX10Environment.Staging,
                 200L,
                 collectingJson,
                 null);
@@ -246,8 +267,8 @@ namespace Asparagus.Sdk.Tests.EditMode
                 + "\"settings_label\":\"sampling-off\""
                 + "}}";
 
-            ConnectionTestSummary off = AsparagusConnectionTestFormatter.EvaluateResponse(
-                AsparagusEnvironment.Production,
+            ConnectionTestSummary off = NX10ConnectionTestFormatter.EvaluateResponse(
+                NX10Environment.Production,
                 200L,
                 collectionOffJson,
                 null);
@@ -262,8 +283,8 @@ namespace Asparagus.Sdk.Tests.EditMode
 
             // 3. HTTP 401 -> Failed (never echoes raw response body or keys)
             const string rawKeyEcho = "ak_live_NEVER_LEAK_ME_12345";
-            ConnectionTestSummary authFail = AsparagusConnectionTestFormatter.EvaluateResponse(
-                AsparagusEnvironment.Staging,
+            ConnectionTestSummary authFail = NX10ConnectionTestFormatter.EvaluateResponse(
+                NX10Environment.Staging,
                 401L,
                 "{\"errors\":[\"invalid key " + rawKeyEcho + "\"]}",
                 null);
@@ -274,8 +295,8 @@ namespace Asparagus.Sdk.Tests.EditMode
             Assert.IsTrue(authFail.Message.IndexOf(rawKeyEcho, StringComparison.Ordinal) < 0);
 
             // 4. Transport error -> Failed
-            ConnectionTestSummary netFail = AsparagusConnectionTestFormatter.EvaluateResponse(
-                AsparagusEnvironment.Production,
+            ConnectionTestSummary netFail = NX10ConnectionTestFormatter.EvaluateResponse(
+                NX10Environment.Production,
                 0L,
                 string.Empty,
                 "Cannot resolve destination host");
@@ -285,8 +306,8 @@ namespace Asparagus.Sdk.Tests.EditMode
             Assert.IsTrue(netFail.Message.IndexOf("Cannot resolve destination host", StringComparison.Ordinal) >= 0);
 
             // 5. Malformed HTTP 200 JSON -> Failed
-            ConnectionTestSummary badJson = AsparagusConnectionTestFormatter.EvaluateResponse(
-                AsparagusEnvironment.Staging,
+            ConnectionTestSummary badJson = NX10ConnectionTestFormatter.EvaluateResponse(
+                NX10Environment.Staging,
                 200L,
                 "not-json-" + rawKeyEcho,
                 null);
@@ -312,7 +333,7 @@ namespace Asparagus.Sdk.Tests.EditMode
                 }
             }
 
-            string upmCandidate = Path.GetFullPath(Path.Combine("Packages", "com.nx10.asparagus", "package.json"));
+            string upmCandidate = Path.GetFullPath(Path.Combine("Packages", "com.nx10.unity-sdk", "package.json"));
             if (File.Exists(upmCandidate))
             {
                 return upmCandidate;

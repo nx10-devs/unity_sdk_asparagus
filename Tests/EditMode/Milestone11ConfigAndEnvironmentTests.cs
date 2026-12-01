@@ -2,16 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
-using Asparagus.Sdk;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Capture;
-using Asparagus.Sdk.Internal.Network;
-using Asparagus.Sdk.Internal.Runtime;
-using Asparagus.Sdk.Internal.Storage;
-using Asparagus.Sdk.Internal.Time;
+using NX10;
+using NX10.Contracts;
+using NX10.Internal.Capture;
+using NX10.Internal.Network;
+using NX10.Internal.Runtime;
+using NX10.Internal.Storage;
+using NX10.Internal.Time;
 using NUnit.Framework;
 
-namespace Asparagus.Sdk.Tests
+namespace NX10.Tests
 {
     [TestFixture]
     public sealed class Milestone11ConfigAndEnvironmentTests
@@ -21,15 +21,15 @@ namespace Asparagus.Sdk.Tests
         [SetUp]
         public void SetUp()
         {
-            _tempDir = Path.Combine(Path.GetTempPath(), "asparagus_m11_test_" + Guid.NewGuid().ToString("N"));
+            _tempDir = Path.Combine(Path.GetTempPath(), "nx10_m11_test_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tempDir);
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
         }
 
         [TearDown]
         public void TearDown()
         {
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
             try
             {
                 if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))
@@ -177,15 +177,15 @@ namespace Asparagus.Sdk.Tests
             public void Dispose() { }
         }
 
-        private AsparagusRuntime CreateRuntime(
+        private NX10Runtime CreateRuntime(
             string storageDir,
             FakeClock clock,
             MockHttpTransport http,
-            AsparagusConfiguration config,
+            NX10Configuration config,
             bool? isEditorOrDevOverride,
             bool synchronousWorker = true)
         {
-            return new AsparagusRuntime(new AsparagusRuntimeOptions
+            return new NX10Runtime(new NX10RuntimeOptions
             {
                 SdkVersion = new SdkVersion(1, 2, 0),
                 StorageBaseDirectory = storageDir,
@@ -234,29 +234,29 @@ namespace Asparagus.Sdk.Tests
         [Test]
         public void Configuration_EnvironmentResolution_Automatic_Staging_And_Production()
         {
-            AsparagusConfiguration cfg = new AsparagusConfiguration
+            NX10Configuration cfg = new NX10Configuration
             {
-                EnvironmentMode = AsparagusEnvironmentMode.Automatic
+                EnvironmentMode = NX10EnvironmentMode.Automatic
             };
 
-            Assert.AreEqual(AsparagusEnvironment.Staging, cfg.ResolveEnvironment(isEditorOrDevelopmentBuild: true));
+            Assert.AreEqual(NX10Environment.Staging, cfg.ResolveEnvironment(isEditorOrDevelopmentBuild: true));
             Assert.AreEqual("https://control-plane.affectstack-stage.com", cfg.ResolveControlPlaneBaseUrl(isEditorOrDevelopmentBuild: true));
 
-            Assert.AreEqual(AsparagusEnvironment.Production, cfg.ResolveEnvironment(isEditorOrDevelopmentBuild: false));
+            Assert.AreEqual(NX10Environment.Production, cfg.ResolveEnvironment(isEditorOrDevelopmentBuild: false));
             Assert.AreEqual("https://control-plane.affectstack.com", cfg.ResolveControlPlaneBaseUrl(isEditorOrDevelopmentBuild: false));
 
-            cfg.EnvironmentMode = AsparagusEnvironmentMode.Staging;
-            Assert.AreEqual(AsparagusEnvironment.Staging, cfg.ResolveEnvironment(isEditorOrDevelopmentBuild: false));
+            cfg.EnvironmentMode = NX10EnvironmentMode.Staging;
+            Assert.AreEqual(NX10Environment.Staging, cfg.ResolveEnvironment(isEditorOrDevelopmentBuild: false));
             Assert.AreEqual("https://control-plane.affectstack-stage.com", cfg.ResolveControlPlaneBaseUrl(isEditorOrDevelopmentBuild: false));
 
-            cfg.EnvironmentMode = AsparagusEnvironmentMode.Production;
-            Assert.AreEqual(AsparagusEnvironment.Production, cfg.ResolveEnvironment(isEditorOrDevelopmentBuild: true));
+            cfg.EnvironmentMode = NX10EnvironmentMode.Production;
+            Assert.AreEqual(NX10Environment.Production, cfg.ResolveEnvironment(isEditorOrDevelopmentBuild: true));
             Assert.AreEqual("https://control-plane.affectstack.com", cfg.ResolveControlPlaneBaseUrl(isEditorOrDevelopmentBuild: true));
 
-            Assert.AreEqual("https://control-plane.affectstack-stage.com/routes/asparagus/sessions/start", AsparagusEndpoints.GetSessionStartUrl(AsparagusEnvironment.Staging));
-            Assert.AreEqual("https://control-plane.affectstack.com/routes/asparagus/sessions/start", AsparagusEndpoints.GetSessionStartUrl(AsparagusEnvironment.Production));
-            Assert.AreEqual(AsparagusEnvironment.Staging, AsparagusEndpoints.ClassifyEnvironment("https://CONTROL-PLANE.AFFECTSTACK-STAGE.COM"));
-            Assert.AreEqual(AsparagusEnvironment.Production, AsparagusEndpoints.ClassifyEnvironment("https://control-plane.affectstack.com"));
+            Assert.AreEqual("https://control-plane.affectstack-stage.com/routes/asparagus/sessions/start", NX10Endpoints.GetSessionStartUrl(NX10Environment.Staging));
+            Assert.AreEqual("https://control-plane.affectstack.com/routes/asparagus/sessions/start", NX10Endpoints.GetSessionStartUrl(NX10Environment.Production));
+            Assert.AreEqual(NX10Environment.Staging, NX10Endpoints.ClassifyEnvironment("https://CONTROL-PLANE.AFFECTSTACK-STAGE.COM"));
+            Assert.AreEqual(NX10Environment.Production, NX10Endpoints.ClassifyEnvironment("https://control-plane.affectstack.com"));
         }
 
         // ====================================================================
@@ -268,16 +268,16 @@ namespace Asparagus.Sdk.Tests
         {
             Dictionary<string, string> env = new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                { "ASPARAGUS_STAGING_API_KEY", "  env-stage-key  " },
-                { "ASPARAGUS_PRODUCTION_API_KEY", "  env-prod-key  " },
-                { "ASPARAGUS_API_KEY", "  env-generic-key  " }
+                { "NX10_STAGING_API_KEY", "  env-stage-key  " },
+                { "NX10_PRODUCTION_API_KEY", "  env-prod-key  " },
+                { "NX10_API_KEY", "  env-generic-key  " }
             };
             Func<string, string> reader = name => env.TryGetValue(name, out string v) ? v : null;
 
             // Configured keys take priority and are trimmed
-            AsparagusConfiguration cfg = new AsparagusConfiguration
+            NX10Configuration cfg = new NX10Configuration
             {
-                EnvironmentMode = AsparagusEnvironmentMode.Automatic,
+                EnvironmentMode = NX10EnvironmentMode.Automatic,
                 StagingApiKey = "  cfg-stage-key  ",
                 ProductionApiKey = "  cfg-prod-key  "
             };
@@ -290,9 +290,9 @@ namespace Asparagus.Sdk.Tests
             Assert.AreEqual("env-stage-key", cfg.ResolveApiKey(isEditorOrDevelopmentBuild: true, reader));
             Assert.AreEqual("env-prod-key", cfg.ResolveApiKey(isEditorOrDevelopmentBuild: false, reader));
 
-            // Missing environment-specific env vars fall back to generic ASPARAGUS_API_KEY
-            env.Remove("ASPARAGUS_STAGING_API_KEY");
-            env.Remove("ASPARAGUS_PRODUCTION_API_KEY");
+            // Missing environment-specific env vars fall back to generic NX10_API_KEY
+            env.Remove("NX10_STAGING_API_KEY");
+            env.Remove("NX10_PRODUCTION_API_KEY");
             Assert.AreEqual("env-generic-key", cfg.ResolveApiKey(isEditorOrDevelopmentBuild: true, reader));
             Assert.AreEqual("env-generic-key", cfg.ResolveApiKey(isEditorOrDevelopmentBuild: false, reader));
 
@@ -302,15 +302,15 @@ namespace Asparagus.Sdk.Tests
         }
 
         // ====================================================================
-        // 3. Zero-Argument StartSession() & AsparagusSDK.Configure(...)
+        // 3. Zero-Argument StartSession() & NX10SDK.Configure(...)
         // ====================================================================
 
         [Test]
         public void RuntimeAndFacade_ZeroArgStartSession_RoutesStagingVsProduction_AndAppliesDemoMode()
         {
-            AsparagusConfiguration sharedCfg = new AsparagusConfiguration
+            NX10Configuration sharedCfg = new NX10Configuration
             {
-                EnvironmentMode = AsparagusEnvironmentMode.Automatic,
+                EnvironmentMode = NX10EnvironmentMode.Automatic,
                 StagingApiKey = "stage-deployment-key",
                 ProductionApiKey = "prod-deployment-key",
                 DemoMode = true
@@ -320,7 +320,7 @@ namespace Asparagus.Sdk.Tests
             FakeClock stageClock = new FakeClock();
             MockHttpTransport stageHttp = new MockHttpTransport();
             string stageDir = Path.Combine(_tempDir, "zero_arg_stage");
-            using (AsparagusRuntime rtStage = CreateRuntime(stageDir, stageClock, stageHttp, sharedCfg, isEditorOrDevOverride: true))
+            using (NX10Runtime rtStage = CreateRuntime(stageDir, stageClock, stageHttp, sharedCfg, isEditorOrDevOverride: true))
             {
                 stageHttp.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-st-1", "tok-st", stageClock.WallUtcMs, "https://intake.stage/batches"));
                 Assert.IsTrue(rtStage.StartSession());
@@ -331,8 +331,8 @@ namespace Asparagus.Sdk.Tests
                 StringAssert.Contains("\"api_key\":\"stage-deployment-key\"", body);
                 StringAssert.Contains("\"demo\":true", body);
 
-                AsparagusStatusSnapshot snap = rtStage.GetStatusSnapshot();
-                Assert.AreEqual(AsparagusEnvironment.Staging, snap.ActiveEnvironment);
+                NX10StatusSnapshot snap = rtStage.GetStatusSnapshot();
+                Assert.AreEqual(NX10Environment.Staging, snap.ActiveEnvironment);
                 Assert.AreEqual("https://control-plane.affectstack-stage.com", snap.ControlPlaneBaseUrl);
                 Assert.IsFalse(snap.IsCollecting, "DemoMode=true must keep sensors/collecting off");
             }
@@ -341,7 +341,7 @@ namespace Asparagus.Sdk.Tests
             FakeClock prodClock = new FakeClock();
             MockHttpTransport prodHttp = new MockHttpTransport();
             string prodDir = Path.Combine(_tempDir, "zero_arg_prod");
-            using (AsparagusRuntime rtProd = CreateRuntime(prodDir, prodClock, prodHttp, sharedCfg, isEditorOrDevOverride: false))
+            using (NX10Runtime rtProd = CreateRuntime(prodDir, prodClock, prodHttp, sharedCfg, isEditorOrDevOverride: false))
             {
                 prodHttp.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-pr-1", "tok-pr", prodClock.WallUtcMs, "https://intake.prod/batches"));
                 Assert.IsTrue(rtProd.StartSession(demo: false, appVersion: "3.4.5", buildNumber: "345"));
@@ -354,28 +354,28 @@ namespace Asparagus.Sdk.Tests
                 StringAssert.Contains("\"app_version\":\"3.4.5\"", body);
                 StringAssert.Contains("\"build_number\":\"345\"", body);
 
-                AsparagusStatusSnapshot snap = rtProd.GetStatusSnapshot();
-                Assert.AreEqual(AsparagusEnvironment.Production, snap.ActiveEnvironment);
+                NX10StatusSnapshot snap = rtProd.GetStatusSnapshot();
+                Assert.AreEqual(NX10Environment.Production, snap.ActiveEnvironment);
                 Assert.AreEqual("https://control-plane.affectstack.com", snap.ControlPlaneBaseUrl);
                 Assert.IsTrue(snap.IsCollecting);
             }
 
-            // (c) Static AsparagusSDK.Configure / GetActiveConfiguration / StartSession()
-            AsparagusSDK.Configure(new AsparagusConfiguration
+            // (c) Static NX10SDK.Configure / GetActiveConfiguration / StartSession()
+            NX10SDK.Configure(new NX10Configuration
             {
-                EnvironmentMode = AsparagusEnvironmentMode.Production,
+                EnvironmentMode = NX10EnvironmentMode.Production,
                 StagingApiKey = string.Empty,
                 ProductionApiKey = string.Empty,
                 DemoMode = true
             });
-            AsparagusConfiguration active = AsparagusSDK.GetActiveConfiguration();
-            Assert.AreEqual(AsparagusEnvironmentMode.Production, active.EnvironmentMode);
+            NX10Configuration active = NX10SDK.GetActiveConfiguration();
+            Assert.AreEqual(NX10EnvironmentMode.Production, active.EnvironmentMode);
             Assert.IsTrue(active.DemoMode);
 
             // Empty key -> returns false cleanly (no network call) and status reflects Production environment
-            Assert.IsFalse(AsparagusSDK.StartSession());
-            AsparagusStatusSnapshot facadeSnap = AsparagusSDK.GetStatusSnapshot();
-            Assert.AreEqual(AsparagusEnvironment.Production, facadeSnap.ActiveEnvironment);
+            Assert.IsFalse(NX10SDK.StartSession());
+            NX10StatusSnapshot facadeSnap = NX10SDK.GetStatusSnapshot();
+            Assert.AreEqual(NX10Environment.Production, facadeSnap.ActiveEnvironment);
             Assert.AreEqual("https://control-plane.affectstack.com", facadeSnap.ControlPlaneBaseUrl);
         }
 
@@ -393,11 +393,11 @@ namespace Asparagus.Sdk.Tests
             // --- Launch #1: Collect 20s on Staging, switch directly to Production (collect 10s), switch back to Staging ---
             FakeClock clock1 = new FakeClock { SteadyTimeUs = 0L, UnityTimeUs = 100000L, WallUtcMs = baseUtcMs };
             MockHttpTransport http1 = new MockHttpTransport();
-            using (AsparagusRuntime rt1 = CreateRuntime(sharedDir, clock1, http1, new AsparagusConfiguration(), isEditorOrDevOverride: true))
+            using (NX10Runtime rt1 = CreateRuntime(sharedDir, clock1, http1, new NX10Configuration(), isEditorOrDevOverride: true))
             {
                 // 1. Start Staging session (first launch -> zero history)
                 http1.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-st-1", "tok-st-1", clock1.WallUtcMs, "https://intake.stage/batches"));
-                Assert.IsTrue(rt1.StartSession(AsparagusEnvironment.Staging, "stage-key"));
+                Assert.IsTrue(rt1.StartSession(NX10Environment.Staging, "stage-key"));
                 Assert.AreEqual("https://control-plane.affectstack-stage.com/routes/asparagus/sessions/start", http1.Calls[0].Spec.Url);
                 StringAssert.DoesNotContain("\"history\"", System.Text.Encoding.UTF8.GetString(http1.Calls[0].BodyCopy));
 
@@ -417,7 +417,7 @@ namespace Asparagus.Sdk.Tests
 
                 // 2. Switch IN-PROCESS directly to Production -> MUST send zero history (Staging MUST NOT leak!)
                 http1.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-pr-1", "tok-pr-1", clock1.WallUtcMs, "https://intake.prod/batches"));
-                Assert.IsTrue(rt1.StartSession(AsparagusEnvironment.Production, "prod-key"));
+                Assert.IsTrue(rt1.StartSession(NX10Environment.Production, "prod-key"));
                 RecordedHttpCall prodStartCall = http1.Calls[http1.Calls.Count - 1];
                 Assert.AreEqual("https://control-plane.affectstack.com/routes/asparagus/sessions/start", prodStartCall.Spec.Url);
                 StringAssert.DoesNotContain("\"history\"", System.Text.Encoding.UTF8.GetString(prodStartCall.BodyCopy), "Staging history must NEVER leak into Production");
@@ -432,7 +432,7 @@ namespace Asparagus.Sdk.Tests
 
                 // 3. Switch back IN-PROCESS to Staging -> MUST send Staging's (1, 20, 20), NOT Production's 10s!
                 http1.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-st-2", "tok-st-2", clock1.WallUtcMs, "https://intake.stage/batches"));
-                Assert.IsTrue(rt1.StartSession(AsparagusEnvironment.Staging, "stage-key"));
+                Assert.IsTrue(rt1.StartSession(NX10Environment.Staging, "stage-key"));
                 RecordedHttpCall stageStart2Call = http1.Calls[http1.Calls.Count - 1];
                 Assert.AreEqual("https://control-plane.affectstack-stage.com/routes/asparagus/sessions/start", stageStart2Call.Spec.Url);
                 StringAssert.Contains(
@@ -443,17 +443,17 @@ namespace Asparagus.Sdk.Tests
             // --- Launch #2 (real background worker thread): verifies separate persisted files reload cleanly ---
             FakeClock clock2 = new FakeClock { SteadyTimeUs = 0L, UnityTimeUs = 100000L, WallUtcMs = baseUtcMs + 600000L };
             MockHttpTransport http2 = new MockHttpTransport();
-            using (AsparagusRuntime rt2 = CreateRuntime(
+            using (NX10Runtime rt2 = CreateRuntime(
                 sharedDir,
                 clock2,
                 http2,
-                new AsparagusConfiguration(),
+                new NX10Configuration(),
                 isEditorOrDevOverride: false,
                 synchronousWorker: false))
             {
                 // Start Production -> must report Production's (1, 10, 10)
                 http2.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-pr-2", "tok-pr-2", clock2.WallUtcMs, "https://intake.prod/batches"));
-                Assert.IsTrue(rt2.StartSession(AsparagusEnvironment.Production, "prod-key"));
+                Assert.IsTrue(rt2.StartSession(NX10Environment.Production, "prod-key"));
 
                 long deadline = Environment.TickCount + 3000;
                 while (http2.Calls.Count == 0 && Environment.TickCount < deadline)
@@ -469,7 +469,7 @@ namespace Asparagus.Sdk.Tests
 
                 // Start Staging -> must report Staging's (2, 20, 20)
                 http2.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-st-3", "tok-st-3", clock2.WallUtcMs + 1000L, "https://intake.stage/batches"));
-                Assert.IsTrue(rt2.StartSession(AsparagusEnvironment.Staging, "stage-key"));
+                Assert.IsTrue(rt2.StartSession(NX10Environment.Staging, "stage-key"));
                 Assert.AreEqual(2, http2.Calls.Count);
                 StringAssert.Contains(
                     "\"history\":{\"sessions_before\":2,\"collected_seconds_before\":\"20\",\"longest_session_seconds_before\":20}",
@@ -486,15 +486,15 @@ namespace Asparagus.Sdk.Tests
         {
             FakeClock clock = new FakeClock();
             MockHttpTransport http = new MockHttpTransport();
-            using (AsparagusRuntime rt = CreateRuntime(_tempDir, clock, http, new AsparagusConfiguration(), isEditorOrDevOverride: true))
+            using (NX10Runtime rt = CreateRuntime(_tempDir, clock, http, new NX10Configuration(), isEditorOrDevOverride: true))
             {
                 Assert.IsFalse(rt.StartSession(null));
                 Assert.IsFalse(rt.StartSession("   "));
                 Assert.AreEqual(0, http.Calls.Count);
             }
 
-            Assert.IsFalse(AsparagusSDK.StartSession(null));
-            Assert.IsFalse(AsparagusSDK.StartSession("   "));
+            Assert.IsFalse(NX10SDK.StartSession(null));
+            Assert.IsFalse(NX10SDK.StartSession("   "));
         }
     }
 }

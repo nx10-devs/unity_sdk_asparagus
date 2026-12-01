@@ -3,17 +3,17 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Capture;
-using Asparagus.Sdk.Internal.Encoding;
-using Asparagus.Sdk.Internal.Network;
-using Asparagus.Sdk.Internal.Pipeline;
-using Asparagus.Sdk.Internal.Storage;
-using Asparagus.Sdk.Internal.Time;
-using Asparagus.Sdk.Internal.Tracking;
+using NX10.Contracts;
+using NX10.Internal.Capture;
+using NX10.Internal.Encoding;
+using NX10.Internal.Network;
+using NX10.Internal.Pipeline;
+using NX10.Internal.Storage;
+using NX10.Internal.Time;
+using NX10.Internal.Tracking;
 using NUnit.Framework;
 
-namespace Asparagus.Sdk.Tests
+namespace NX10.Tests
 {
     [TestFixture]
     public sealed class Milestone5WindowQueueAndTransportTests
@@ -23,7 +23,7 @@ namespace Asparagus.Sdk.Tests
         [SetUp]
         public void SetUp()
         {
-            _tempDir = Path.Combine(Path.GetTempPath(), "asparagus_m5_test_" + Guid.NewGuid().ToString("N"));
+            _tempDir = Path.Combine(Path.GetTempPath(), "nx10_m5_test_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tempDir);
         }
 
@@ -312,7 +312,7 @@ namespace Asparagus.Sdk.Tests
         }
 
         // ====================================================================
-        // 4. AsparagusTransportCoordinator Full HTTP Status Matrix
+        // 4. NX10TransportCoordinator Full HTTP Status Matrix
         // ====================================================================
 
         [Test]
@@ -321,11 +321,11 @@ namespace Asparagus.Sdk.Tests
             FakeClockSource clock = new FakeClockSource { SteadyTimeUs = 0L, WallUtcMs = 1794736860000L };
             SessionClock sessionClock = new SessionClock(clock);
             DiskBatchQueue queue = new DiskBatchQueue(_tempDir);
-            AsparagusWorker worker = new AsparagusWorker(queue, runSynchronouslyForTests: true);
+            NX10Worker worker = new NX10Worker(queue, runSynchronouslyForTests: true);
             MockHttpTransport http = new MockHttpTransport();
             RetryBackoffPolicy backoff = new RetryBackoffPolicy(() => 0.0); // deterministic: 2000ms
 
-            AsparagusTransportCoordinator transport = new AsparagusTransportCoordinator(
+            NX10TransportCoordinator transport = new NX10TransportCoordinator(
                 http, worker, sessionClock, clock, backoff);
 
             // 1. 503 -> waits 2000ms (collecting disabled) -> 200 with valid batch_endpoint -> active & collecting!
@@ -340,7 +340,7 @@ namespace Asparagus.Sdk.Tests
                     ""token"": ""tok-1"",
                     ""token_expires_utc_ms"": ""1794823260000"",
                     ""server_utc_ms"": ""1794736860000"",
-                    ""batch_endpoint"": ""https://intake.stage/asparagus/v1/batches"",
+                    ""batch_endpoint"": ""https://intake.stage/nx10/v1/batches"",
                     ""access_request_endpoint"": ""https://cp.stage/access"",
                     ""forget_request_endpoint"": ""https://cp.stage/forget"",
                     ""settings"": { ""compress"": true }
@@ -379,7 +379,7 @@ namespace Asparagus.Sdk.Tests
             // 2. Empty batch_endpoint -> Active but collects nothing
             MockHttpTransport httpEmptyEp = new MockHttpTransport();
             httpEmptyEp.EnqueueJsonResponse(200L, @"{""status"":""success"",""data"":{""id_org"":""o"",""id_deployment"":""d"",""id_source"":""s"",""id_session"":""x"",""token"":""t"",""server_utc_ms"":""1794736860000"",""batch_endpoint"":""""}}");
-            AsparagusTransportCoordinator emptyEpTransport = new AsparagusTransportCoordinator(httpEmptyEp, worker, new SessionClock(clock), clock, backoff);
+            NX10TransportCoordinator emptyEpTransport = new NX10TransportCoordinator(httpEmptyEp, worker, new SessionClock(clock), clock, backoff);
             emptyEpTransport.StartSessionViaControlPlane("https://cp.stage", req);
             Assert.AreEqual(TransportState.Active, emptyEpTransport.State);
             Assert.IsFalse(emptyEpTransport.IsCollectingEnabled);
@@ -387,7 +387,7 @@ namespace Asparagus.Sdk.Tests
             // 3. 403 -> refused for app run (never retries)
             MockHttpTransport httpRefused = new MockHttpTransport();
             httpRefused.EnqueueResponse(403L);
-            AsparagusTransportCoordinator refusedTransport = new AsparagusTransportCoordinator(httpRefused, worker, new SessionClock(clock), clock, backoff);
+            NX10TransportCoordinator refusedTransport = new NX10TransportCoordinator(httpRefused, worker, new SessionClock(clock), clock, backoff);
             refusedTransport.StartSessionViaControlPlane("https://cp.stage", req);
             Assert.IsTrue(refusedTransport.IsRefusedForAppRun);
             Assert.AreEqual(TransportState.RefusedForAppRun, refusedTransport.State);
@@ -401,12 +401,12 @@ namespace Asparagus.Sdk.Tests
             FakeClockSource clock = new FakeClockSource { SteadyTimeUs = 0L, WallUtcMs = 1794736860000L };
             SessionClock sessionClock = new SessionClock(clock);
             DiskBatchQueue queue = new DiskBatchQueue(_tempDir);
-            AsparagusWorker worker = new AsparagusWorker(queue, runSynchronouslyForTests: true);
+            NX10Worker worker = new NX10Worker(queue, runSynchronouslyForTests: true);
             MockHttpTransport http = new MockHttpTransport();
             RetryBackoffPolicy backoff = new RetryBackoffPolicy(() => 0.0);
             DiagnosticRecorder diags = new DiagnosticRecorder();
 
-            AsparagusTransportCoordinator transport = new AsparagusTransportCoordinator(
+            NX10TransportCoordinator transport = new NX10TransportCoordinator(
                 http, worker, sessionClock, clock, backoff, diags);
 
             // Session 1 start
@@ -415,7 +415,7 @@ namespace Asparagus.Sdk.Tests
                 ""data"": {
                     ""id_org"": ""org-1"", ""id_deployment"": ""dep-1"", ""id_source"": ""src-1"", ""id_session"": ""session-1"",
                     ""token"": ""token-session-1"", ""token_expires_utc_ms"": ""1794823260000"", ""server_utc_ms"": ""1794736860000"",
-                    ""batch_endpoint"": ""https://intake.stage/asparagus/v1/batches"",
+                    ""batch_endpoint"": ""https://intake.stage/nx10/v1/batches"",
                     ""settings"": { ""compress"": true, ""retry_first_wait_ms"": 1000, ""retry_longest_wait_ms"": 10000 }
                 }
             }");
@@ -463,7 +463,7 @@ namespace Asparagus.Sdk.Tests
                 ""data"": {
                     ""id_org"": ""org-1"", ""id_deployment"": ""dep-1"", ""id_source"": ""src-1"", ""id_session"": ""session-2"",
                     ""token"": ""token-session-2"", ""token_expires_utc_ms"": ""1794823260000"", ""server_utc_ms"": ""1794736870000"",
-                    ""batch_endpoint"": ""https://intake.stage/asparagus/v1/batches"",
+                    ""batch_endpoint"": ""https://intake.stage/nx10/v1/batches"",
                     ""settings"": { ""compress"": true }
                 }
             }");
@@ -488,17 +488,17 @@ namespace Asparagus.Sdk.Tests
         // ====================================================================
 
         [Test]
-        public void AsparagusWorker_RealBackgroundThread_EncodesPersistsRecyclesAndShutsDownCleanly()
+        public void NX10Worker_RealBackgroundThread_EncodesPersistsRecyclesAndShutsDownCleanly()
         {
             FakeClockSource clock = new FakeClockSource { SteadyTimeUs = 0L, WallUtcMs = 1794736860000L };
             SessionClock sessionClock = new SessionClock(clock);
             DiskBatchQueue queue = new DiskBatchQueue(_tempDir);
-            AsparagusWorker worker = new AsparagusWorker(queue, runSynchronouslyForTests: false);
+            NX10Worker worker = new NX10Worker(queue, runSynchronouslyForTests: false);
             MockHttpTransport http = new MockHttpTransport();
 
             try
             {
-                AsparagusTransportCoordinator transport = new AsparagusTransportCoordinator(
+                NX10TransportCoordinator transport = new NX10TransportCoordinator(
                     http, worker, sessionClock, clock, new RetryBackoffPolicy(() => 0.0));
 
                 Assert.IsTrue(transport.StartSessionWithStageOverride(new StageBootstrapConfig
@@ -508,7 +508,7 @@ namespace Asparagus.Sdk.Tests
                     IdDeployment = "dep-1",
                     IdSource = "src-1",
                     IdSession = "ses-stage",
-                    BatchEndpoint = "https://intake.stage/asparagus/v1/batches"
+                    BatchEndpoint = "https://intake.stage/nx10/v1/batches"
                 }));
                 Assert.IsTrue(transport.IsCollectingEnabled);
                 Assert.AreEqual(0, http.Requests.Count, "Stage override must not call Control Plane");
@@ -551,7 +551,7 @@ namespace Asparagus.Sdk.Tests
             FakeClockSource clock = new FakeClockSource { SteadyTimeUs = 0L, UnityTimeUs = 0L, WallUtcMs = 1794736860000L };
             SessionClock sessionClock = new SessionClock(clock);
             DiskBatchQueue queue = new DiskBatchQueue(_tempDir);
-            AsparagusWorker worker = new AsparagusWorker(queue, runSynchronouslyForTests: true);
+            NX10Worker worker = new NX10Worker(queue, runSynchronouslyForTests: true);
 
             BatchWindowCoordinator coordinator = new BatchWindowCoordinator(
                 clock, sessionClock, new WindowCallOrder(), new StateTracker(new WindowCallOrder()),
@@ -678,7 +678,7 @@ namespace Asparagus.Sdk.Tests
             Assert.AreEqual(0u, nextBatch.Header.BatchesDropped);
 
             // Also verify 400 permanent refusal rolls back a batch's carried drop report!
-            AsparagusWorker refuseWorker = new AsparagusWorker(reloaded, runSynchronouslyForTests: true);
+            NX10Worker refuseWorker = new NX10Worker(reloaded, runSynchronouslyForTests: true);
             refuseWorker.EnqueueClosedBatch(cappedBatch, false, 205000L);
             refuseWorker.RequestNextUploadPayload(205000L);
             Assert.IsTrue(refuseWorker.TryTakePreparedUpload(out PreparedUpload refusedPrep));
@@ -704,10 +704,10 @@ namespace Asparagus.Sdk.Tests
             FakeClockSource clock = new FakeClockSource { SteadyTimeUs = 0L, WallUtcMs = 1794736860000L };
             SessionClock sessionClock = new SessionClock(clock);
             DiskBatchQueue queue = new DiskBatchQueue(_tempDir);
-            AsparagusWorker worker = new AsparagusWorker(queue, runSynchronouslyForTests: true);
+            NX10Worker worker = new NX10Worker(queue, runSynchronouslyForTests: true);
             MockHttpTransport http = new MockHttpTransport(); // No auto-response yet -> manual deferred callback!
 
-            AsparagusTransportCoordinator transport = new AsparagusTransportCoordinator(
+            NX10TransportCoordinator transport = new NX10TransportCoordinator(
                 http, worker, sessionClock, clock, new RetryBackoffPolicy(() => 0.0));
 
             SessionStartRequest req = new SessionStartRequest { ApiKey = "k", DeviceIdentifier = "d", AppVersion = "1.0.0" };
@@ -726,7 +726,7 @@ namespace Asparagus.Sdk.Tests
                 ""data"": {
                     ""id_org"": ""org-1"", ""id_deployment"": ""dep-1"", ""id_source"": ""src-1"", ""id_session"": ""stale-ses"",
                     ""token"": ""stale-tok"", ""token_expires_utc_ms"": ""1794823260000"", ""server_utc_ms"": ""1794736860000"",
-                    ""batch_endpoint"": ""https://intake.stage/asparagus/v1/batches""
+                    ""batch_endpoint"": ""https://intake.stage/nx10/v1/batches""
                 }
             }");
             http.Requests[0].Callback(new HttpResponseResult(200L, validSessionJson, validSessionJson.Length, 25u));
@@ -752,7 +752,7 @@ namespace Asparagus.Sdk.Tests
                 IdDeployment = "dep-1",
                 IdSource = "src-1",
                 IdSession = "ses-active",
-                BatchEndpoint = "https://intake.stage/asparagus/v1/batches",
+                BatchEndpoint = "https://intake.stage/nx10/v1/batches",
                 TokenExpiresUtcMs = clock.WallUtcMs + 600000L
             }));
             Assert.AreEqual(1, beforeCount);
@@ -767,7 +767,7 @@ namespace Asparagus.Sdk.Tests
                 IdDeployment = "dep-1",
                 IdSource = "src-1",
                 IdSession = "ses-active-2",
-                BatchEndpoint = "https://intake.stage/asparagus/v1/batches",
+                BatchEndpoint = "https://intake.stage/nx10/v1/batches",
                 TokenExpiresUtcMs = clock.WallUtcMs + 600000L
             }));
             Assert.AreEqual(2, beforeCount);
@@ -800,10 +800,10 @@ namespace Asparagus.Sdk.Tests
             FakeClockSource clock = new FakeClockSource { SteadyTimeUs = 0L, WallUtcMs = 1794736860000L };
             SessionClock sessionClock = new SessionClock(clock);
             DiskBatchQueue queue = new DiskBatchQueue(_tempDir);
-            AsparagusWorker worker = new AsparagusWorker(queue, runSynchronouslyForTests: true);
+            NX10Worker worker = new NX10Worker(queue, runSynchronouslyForTests: true);
             MockHttpTransport http = new MockHttpTransport();
 
-            AsparagusTransportCoordinator transport = new AsparagusTransportCoordinator(
+            NX10TransportCoordinator transport = new NX10TransportCoordinator(
                 http, worker, sessionClock, clock, new RetryBackoffPolicy(() => 0.0));
 
             SessionSettings zeroSettings = SessionSettings.CreateDefaults();
@@ -817,7 +817,7 @@ namespace Asparagus.Sdk.Tests
                 IdDeployment = "dep-1",
                 IdSource = "src-1",
                 IdSession = "ses-zero",
-                BatchEndpoint = "https://intake.stage/asparagus/v1/batches",
+                BatchEndpoint = "https://intake.stage/nx10/v1/batches",
                 Settings = zeroSettings,
                 TokenExpiresUtcMs = clock.WallUtcMs + 600000L
             }));

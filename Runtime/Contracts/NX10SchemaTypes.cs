@@ -1,25 +1,25 @@
 using System;
 
-namespace Asparagus.Sdk
+namespace NX10
 {
     /// <summary>
     /// Standard and custom screen/view values for <c>StandardAttributes.View</c> (<c>core_events.json</c>).
     /// </summary>
-    public readonly struct AsparagusView : IEquatable<AsparagusView>
+    public readonly struct NX10View : IEquatable<NX10View>
     {
-        public static readonly AsparagusView MainMenu = new AsparagusView("main_menu");
-        public static readonly AsparagusView Settings = new AsparagusView("settings");
-        public static readonly AsparagusView LevelResults = new AsparagusView("level_results");
-        public static readonly AsparagusView Gameplay = new AsparagusView("gameplay");
-        public static readonly AsparagusView Map = new AsparagusView("map");
-        public static readonly AsparagusView Inventory = new AsparagusView("inventory");
-        public static readonly AsparagusView Shop = new AsparagusView("shop");
-        public static readonly AsparagusView InterstitialAd = new AsparagusView("interstitial_ad");
-        public static readonly AsparagusView RewardedAd = new AsparagusView("rewarded_ad");
+        public static readonly NX10View MainMenu = new NX10View("main_menu");
+        public static readonly NX10View Settings = new NX10View("settings");
+        public static readonly NX10View LevelResults = new NX10View("level_results");
+        public static readonly NX10View Gameplay = new NX10View("gameplay");
+        public static readonly NX10View Map = new NX10View("map");
+        public static readonly NX10View Inventory = new NX10View("inventory");
+        public static readonly NX10View Shop = new NX10View("shop");
+        public static readonly NX10View InterstitialAd = new NX10View("interstitial_ad");
+        public static readonly NX10View RewardedAd = new NX10View("rewarded_ad");
 
         private readonly string _value;
 
-        private AsparagusView(string value)
+        private NX10View(string value)
         {
             _value = value;
         }
@@ -34,34 +34,34 @@ namespace Asparagus.Sdk
             get { return !string.IsNullOrWhiteSpace(_value); }
         }
 
-        public static AsparagusView Custom(string value)
+        public static NX10View Custom(string value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
                 return default;
             }
 
-            return new AsparagusView(value.Trim());
+            return new NX10View(value.Trim());
         }
 
-        public static implicit operator string(AsparagusView item)
+        public static implicit operator string(NX10View item)
         {
             return item.Value;
         }
 
-        public static implicit operator AsparagusView(string value)
+        public static implicit operator NX10View(string value)
         {
             return Custom(value);
         }
 
-        public bool Equals(AsparagusView other)
+        public bool Equals(NX10View other)
         {
             return string.Equals(Value, other.Value, StringComparison.Ordinal);
         }
 
         public override bool Equals(object obj)
         {
-            return obj is AsparagusView other && Equals(other);
+            return obj is NX10View other && Equals(other);
         }
 
         public override int GetHashCode()
@@ -74,12 +74,12 @@ namespace Asparagus.Sdk
             return Value;
         }
 
-        public static bool operator ==(AsparagusView left, AsparagusView right)
+        public static bool operator ==(NX10View left, NX10View right)
         {
             return left.Equals(right);
         }
 
-        public static bool operator !=(AsparagusView left, AsparagusView right)
+        public static bool operator !=(NX10View left, NX10View right)
         {
             return !left.Equals(right);
         }
@@ -89,16 +89,16 @@ namespace Asparagus.Sdk
     /// Standard and custom ad type values (<c>core_events.json</c>).
     /// Using <see cref="Interstitial"/> guarantees exact lowercase <c>"interstitial"</c> for Decision 209 counting.
     /// </summary>
-    public readonly struct AsparagusAdType : IEquatable<AsparagusAdType>
+    public readonly struct NX10AdType : IEquatable<NX10AdType>
     {
-        public static readonly AsparagusAdType Interstitial = new AsparagusAdType("interstitial");
-        public static readonly AsparagusAdType Rewarded = new AsparagusAdType("rewarded");
-        public static readonly AsparagusAdType Banner = new AsparagusAdType("banner");
-        public static readonly AsparagusAdType AppStart = new AsparagusAdType("app_start");
+        public static readonly NX10AdType Interstitial = new NX10AdType("interstitial");
+        public static readonly NX10AdType Rewarded = new NX10AdType("rewarded");
+        public static readonly NX10AdType Banner = new NX10AdType("banner");
+        public static readonly NX10AdType AppStart = new NX10AdType("app_start");
 
         private readonly string _value;
 
-        private AsparagusAdType(string value)
+        private NX10AdType(string value)
         {
             _value = value;
         }
@@ -113,34 +113,34 @@ namespace Asparagus.Sdk
             get { return !string.IsNullOrWhiteSpace(_value); }
         }
 
-        public static AsparagusAdType Custom(string value)
+        public static NX10AdType Custom(string value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
                 return default;
             }
 
-            return new AsparagusAdType(value.Trim());
+            return new NX10AdType(value.Trim());
         }
 
-        public static implicit operator string(AsparagusAdType item)
+        public static implicit operator string(NX10AdType item)
         {
             return item.Value;
         }
 
-        public static implicit operator AsparagusAdType(string value)
+        public static implicit operator NX10AdType(string value)
         {
             return Custom(value);
         }
 
-        public bool Equals(AsparagusAdType other)
+        public bool Equals(NX10AdType other)
         {
             return string.Equals(Value, other.Value, StringComparison.Ordinal);
         }
 
         public override bool Equals(object obj)
         {
-            return obj is AsparagusAdType other && Equals(other);
+            return obj is NX10AdType other && Equals(other);
         }
 
         public override int GetHashCode()
@@ -153,12 +153,12 @@ namespace Asparagus.Sdk
             return Value;
         }
 
-        public static bool operator ==(AsparagusAdType left, AsparagusAdType right)
+        public static bool operator ==(NX10AdType left, NX10AdType right)
         {
             return left.Equals(right);
         }
 
-        public static bool operator !=(AsparagusAdType left, AsparagusAdType right)
+        public static bool operator !=(NX10AdType left, NX10AdType right)
         {
             return !left.Equals(right);
         }
@@ -167,16 +167,16 @@ namespace Asparagus.Sdk
     /// <summary>
     /// Standard and custom rewarded offer types (<c>core_events.json</c>).
     /// </summary>
-    public readonly struct AsparagusOfferType : IEquatable<AsparagusOfferType>
+    public readonly struct NX10OfferType : IEquatable<NX10OfferType>
     {
-        public static readonly AsparagusOfferType UpgradeSpeed = new AsparagusOfferType("upgrade_speed");
-        public static readonly AsparagusOfferType Coins = new AsparagusOfferType("coins");
-        public static readonly AsparagusOfferType Diamonds = new AsparagusOfferType("diamonds");
-        public static readonly AsparagusOfferType ExtraLife = new AsparagusOfferType("extra_life");
+        public static readonly NX10OfferType UpgradeSpeed = new NX10OfferType("upgrade_speed");
+        public static readonly NX10OfferType Coins = new NX10OfferType("coins");
+        public static readonly NX10OfferType Diamonds = new NX10OfferType("diamonds");
+        public static readonly NX10OfferType ExtraLife = new NX10OfferType("extra_life");
 
         private readonly string _value;
 
-        private AsparagusOfferType(string value)
+        private NX10OfferType(string value)
         {
             _value = value;
         }
@@ -191,34 +191,34 @@ namespace Asparagus.Sdk
             get { return !string.IsNullOrWhiteSpace(_value); }
         }
 
-        public static AsparagusOfferType Custom(string value)
+        public static NX10OfferType Custom(string value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
                 return default;
             }
 
-            return new AsparagusOfferType(value.Trim());
+            return new NX10OfferType(value.Trim());
         }
 
-        public static implicit operator string(AsparagusOfferType item)
+        public static implicit operator string(NX10OfferType item)
         {
             return item.Value;
         }
 
-        public static implicit operator AsparagusOfferType(string value)
+        public static implicit operator NX10OfferType(string value)
         {
             return Custom(value);
         }
 
-        public bool Equals(AsparagusOfferType other)
+        public bool Equals(NX10OfferType other)
         {
             return string.Equals(Value, other.Value, StringComparison.Ordinal);
         }
 
         public override bool Equals(object obj)
         {
-            return obj is AsparagusOfferType other && Equals(other);
+            return obj is NX10OfferType other && Equals(other);
         }
 
         public override int GetHashCode()
@@ -231,12 +231,12 @@ namespace Asparagus.Sdk
             return Value;
         }
 
-        public static bool operator ==(AsparagusOfferType left, AsparagusOfferType right)
+        public static bool operator ==(NX10OfferType left, NX10OfferType right)
         {
             return left.Equals(right);
         }
 
-        public static bool operator !=(AsparagusOfferType left, AsparagusOfferType right)
+        public static bool operator !=(NX10OfferType left, NX10OfferType right)
         {
             return !left.Equals(right);
         }
@@ -245,15 +245,15 @@ namespace Asparagus.Sdk
     /// <summary>
     /// Standard and custom rewarded offer triggers (<c>core_events.json</c>).
     /// </summary>
-    public readonly struct AsparagusOfferTrigger : IEquatable<AsparagusOfferTrigger>
+    public readonly struct NX10OfferTrigger : IEquatable<NX10OfferTrigger>
     {
-        public static readonly AsparagusOfferTrigger LowCoinsBalance = new AsparagusOfferTrigger("low_coins_balance");
-        public static readonly AsparagusOfferTrigger RevivePlayer = new AsparagusOfferTrigger("revive_player");
-        public static readonly AsparagusOfferTrigger LevelFailed = new AsparagusOfferTrigger("level_failed");
+        public static readonly NX10OfferTrigger LowCoinsBalance = new NX10OfferTrigger("low_coins_balance");
+        public static readonly NX10OfferTrigger RevivePlayer = new NX10OfferTrigger("revive_player");
+        public static readonly NX10OfferTrigger LevelFailed = new NX10OfferTrigger("level_failed");
 
         private readonly string _value;
 
-        private AsparagusOfferTrigger(string value)
+        private NX10OfferTrigger(string value)
         {
             _value = value;
         }
@@ -268,34 +268,34 @@ namespace Asparagus.Sdk
             get { return !string.IsNullOrWhiteSpace(_value); }
         }
 
-        public static AsparagusOfferTrigger Custom(string value)
+        public static NX10OfferTrigger Custom(string value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
                 return default;
             }
 
-            return new AsparagusOfferTrigger(value.Trim());
+            return new NX10OfferTrigger(value.Trim());
         }
 
-        public static implicit operator string(AsparagusOfferTrigger item)
+        public static implicit operator string(NX10OfferTrigger item)
         {
             return item.Value;
         }
 
-        public static implicit operator AsparagusOfferTrigger(string value)
+        public static implicit operator NX10OfferTrigger(string value)
         {
             return Custom(value);
         }
 
-        public bool Equals(AsparagusOfferTrigger other)
+        public bool Equals(NX10OfferTrigger other)
         {
             return string.Equals(Value, other.Value, StringComparison.Ordinal);
         }
 
         public override bool Equals(object obj)
         {
-            return obj is AsparagusOfferTrigger other && Equals(other);
+            return obj is NX10OfferTrigger other && Equals(other);
         }
 
         public override int GetHashCode()
@@ -308,12 +308,12 @@ namespace Asparagus.Sdk
             return Value;
         }
 
-        public static bool operator ==(AsparagusOfferTrigger left, AsparagusOfferTrigger right)
+        public static bool operator ==(NX10OfferTrigger left, NX10OfferTrigger right)
         {
             return left.Equals(right);
         }
 
-        public static bool operator !=(AsparagusOfferTrigger left, AsparagusOfferTrigger right)
+        public static bool operator !=(NX10OfferTrigger left, NX10OfferTrigger right)
         {
             return !left.Equals(right);
         }
@@ -322,16 +322,16 @@ namespace Asparagus.Sdk
     /// <summary>
     /// Standard and custom rewarded offer hide reasons (<c>core_events.json</c>).
     /// </summary>
-    public readonly struct AsparagusOfferHideReason : IEquatable<AsparagusOfferHideReason>
+    public readonly struct NX10OfferHideReason : IEquatable<NX10OfferHideReason>
     {
-        public static readonly AsparagusOfferHideReason UserClosed = new AsparagusOfferHideReason("user_closed");
-        public static readonly AsparagusOfferHideReason ViewChanged = new AsparagusOfferHideReason("view_changed");
-        public static readonly AsparagusOfferHideReason Expired = new AsparagusOfferHideReason("expired");
-        public static readonly AsparagusOfferHideReason Accepted = new AsparagusOfferHideReason("accepted");
+        public static readonly NX10OfferHideReason UserClosed = new NX10OfferHideReason("user_closed");
+        public static readonly NX10OfferHideReason ViewChanged = new NX10OfferHideReason("view_changed");
+        public static readonly NX10OfferHideReason Expired = new NX10OfferHideReason("expired");
+        public static readonly NX10OfferHideReason Accepted = new NX10OfferHideReason("accepted");
 
         private readonly string _value;
 
-        private AsparagusOfferHideReason(string value)
+        private NX10OfferHideReason(string value)
         {
             _value = value;
         }
@@ -346,34 +346,34 @@ namespace Asparagus.Sdk
             get { return !string.IsNullOrWhiteSpace(_value); }
         }
 
-        public static AsparagusOfferHideReason Custom(string value)
+        public static NX10OfferHideReason Custom(string value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
                 return default;
             }
 
-            return new AsparagusOfferHideReason(value.Trim());
+            return new NX10OfferHideReason(value.Trim());
         }
 
-        public static implicit operator string(AsparagusOfferHideReason item)
+        public static implicit operator string(NX10OfferHideReason item)
         {
             return item.Value;
         }
 
-        public static implicit operator AsparagusOfferHideReason(string value)
+        public static implicit operator NX10OfferHideReason(string value)
         {
             return Custom(value);
         }
 
-        public bool Equals(AsparagusOfferHideReason other)
+        public bool Equals(NX10OfferHideReason other)
         {
             return string.Equals(Value, other.Value, StringComparison.Ordinal);
         }
 
         public override bool Equals(object obj)
         {
-            return obj is AsparagusOfferHideReason other && Equals(other);
+            return obj is NX10OfferHideReason other && Equals(other);
         }
 
         public override int GetHashCode()
@@ -386,12 +386,12 @@ namespace Asparagus.Sdk
             return Value;
         }
 
-        public static bool operator ==(AsparagusOfferHideReason left, AsparagusOfferHideReason right)
+        public static bool operator ==(NX10OfferHideReason left, NX10OfferHideReason right)
         {
             return left.Equals(right);
         }
 
-        public static bool operator !=(AsparagusOfferHideReason left, AsparagusOfferHideReason right)
+        public static bool operator !=(NX10OfferHideReason left, NX10OfferHideReason right)
         {
             return !left.Equals(right);
         }
@@ -400,14 +400,14 @@ namespace Asparagus.Sdk
     /// <summary>
     /// Standard and custom level success triggers (<c>core_events.json</c>).
     /// </summary>
-    public readonly struct AsparagusLevelSuccessTrigger : IEquatable<AsparagusLevelSuccessTrigger>
+    public readonly struct NX10LevelSuccessTrigger : IEquatable<NX10LevelSuccessTrigger>
     {
-        public static readonly AsparagusLevelSuccessTrigger ObjectiveMet = new AsparagusLevelSuccessTrigger("objective_met");
-        public static readonly AsparagusLevelSuccessTrigger TimeSurvived = new AsparagusLevelSuccessTrigger("time_survived");
+        public static readonly NX10LevelSuccessTrigger ObjectiveMet = new NX10LevelSuccessTrigger("objective_met");
+        public static readonly NX10LevelSuccessTrigger TimeSurvived = new NX10LevelSuccessTrigger("time_survived");
 
         private readonly string _value;
 
-        private AsparagusLevelSuccessTrigger(string value)
+        private NX10LevelSuccessTrigger(string value)
         {
             _value = value;
         }
@@ -422,34 +422,34 @@ namespace Asparagus.Sdk
             get { return !string.IsNullOrWhiteSpace(_value); }
         }
 
-        public static AsparagusLevelSuccessTrigger Custom(string value)
+        public static NX10LevelSuccessTrigger Custom(string value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
                 return default;
             }
 
-            return new AsparagusLevelSuccessTrigger(value.Trim());
+            return new NX10LevelSuccessTrigger(value.Trim());
         }
 
-        public static implicit operator string(AsparagusLevelSuccessTrigger item)
+        public static implicit operator string(NX10LevelSuccessTrigger item)
         {
             return item.Value;
         }
 
-        public static implicit operator AsparagusLevelSuccessTrigger(string value)
+        public static implicit operator NX10LevelSuccessTrigger(string value)
         {
             return Custom(value);
         }
 
-        public bool Equals(AsparagusLevelSuccessTrigger other)
+        public bool Equals(NX10LevelSuccessTrigger other)
         {
             return string.Equals(Value, other.Value, StringComparison.Ordinal);
         }
 
         public override bool Equals(object obj)
         {
-            return obj is AsparagusLevelSuccessTrigger other && Equals(other);
+            return obj is NX10LevelSuccessTrigger other && Equals(other);
         }
 
         public override int GetHashCode()
@@ -462,12 +462,12 @@ namespace Asparagus.Sdk
             return Value;
         }
 
-        public static bool operator ==(AsparagusLevelSuccessTrigger left, AsparagusLevelSuccessTrigger right)
+        public static bool operator ==(NX10LevelSuccessTrigger left, NX10LevelSuccessTrigger right)
         {
             return left.Equals(right);
         }
 
-        public static bool operator !=(AsparagusLevelSuccessTrigger left, AsparagusLevelSuccessTrigger right)
+        public static bool operator !=(NX10LevelSuccessTrigger left, NX10LevelSuccessTrigger right)
         {
             return !left.Equals(right);
         }
@@ -476,14 +476,14 @@ namespace Asparagus.Sdk
     /// <summary>
     /// Standard and custom level fail triggers (<c>core_events.json</c>).
     /// </summary>
-    public readonly struct AsparagusLevelFailTrigger : IEquatable<AsparagusLevelFailTrigger>
+    public readonly struct NX10LevelFailTrigger : IEquatable<NX10LevelFailTrigger>
     {
-        public static readonly AsparagusLevelFailTrigger TimeExpired = new AsparagusLevelFailTrigger("time_expired");
-        public static readonly AsparagusLevelFailTrigger PlayerDied = new AsparagusLevelFailTrigger("player_died");
+        public static readonly NX10LevelFailTrigger TimeExpired = new NX10LevelFailTrigger("time_expired");
+        public static readonly NX10LevelFailTrigger PlayerDied = new NX10LevelFailTrigger("player_died");
 
         private readonly string _value;
 
-        private AsparagusLevelFailTrigger(string value)
+        private NX10LevelFailTrigger(string value)
         {
             _value = value;
         }
@@ -498,34 +498,34 @@ namespace Asparagus.Sdk
             get { return !string.IsNullOrWhiteSpace(_value); }
         }
 
-        public static AsparagusLevelFailTrigger Custom(string value)
+        public static NX10LevelFailTrigger Custom(string value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
                 return default;
             }
 
-            return new AsparagusLevelFailTrigger(value.Trim());
+            return new NX10LevelFailTrigger(value.Trim());
         }
 
-        public static implicit operator string(AsparagusLevelFailTrigger item)
+        public static implicit operator string(NX10LevelFailTrigger item)
         {
             return item.Value;
         }
 
-        public static implicit operator AsparagusLevelFailTrigger(string value)
+        public static implicit operator NX10LevelFailTrigger(string value)
         {
             return Custom(value);
         }
 
-        public bool Equals(AsparagusLevelFailTrigger other)
+        public bool Equals(NX10LevelFailTrigger other)
         {
             return string.Equals(Value, other.Value, StringComparison.Ordinal);
         }
 
         public override bool Equals(object obj)
         {
-            return obj is AsparagusLevelFailTrigger other && Equals(other);
+            return obj is NX10LevelFailTrigger other && Equals(other);
         }
 
         public override int GetHashCode()
@@ -538,12 +538,12 @@ namespace Asparagus.Sdk
             return Value;
         }
 
-        public static bool operator ==(AsparagusLevelFailTrigger left, AsparagusLevelFailTrigger right)
+        public static bool operator ==(NX10LevelFailTrigger left, NX10LevelFailTrigger right)
         {
             return left.Equals(right);
         }
 
-        public static bool operator !=(AsparagusLevelFailTrigger left, AsparagusLevelFailTrigger right)
+        public static bool operator !=(NX10LevelFailTrigger left, NX10LevelFailTrigger right)
         {
             return !left.Equals(right);
         }

@@ -1,6 +1,6 @@
 using System;
 
-namespace Asparagus.Sdk.Contracts
+namespace NX10.Contracts
 {
     /// <summary>
     /// All fourteen core span names defined in <c>core_events.json</c> (Event Standard v8 / contract-v9).

@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Storage
+namespace NX10.Internal.Storage
 {
     public readonly struct QueuedBatchMetadata
     {
@@ -72,7 +72,7 @@ namespace Asparagus.Sdk.Internal.Storage
     /// </summary>
     public sealed class DiskBatchQueue
     {
-        public const string SubdirectoryName = "asparagus_batches";
+        public const string SubdirectoryName = "nx10_batches";
         private const string BatchFileExtension = ".abq";
         private const string TempFileExtension = ".tmp";
 

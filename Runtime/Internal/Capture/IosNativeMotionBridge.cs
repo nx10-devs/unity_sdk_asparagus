@@ -1,57 +1,57 @@
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 #if UNITY_IOS && !UNITY_EDITOR
 using System.Runtime.InteropServices;
 #endif
 
-namespace Asparagus.Sdk.Internal.Capture
+namespace NX10.Internal.Capture
 {
     /// <summary>
     /// Zero-allocation P/Invoke iOS native sensor bridge and system-state provider backed by
-    /// <c>AsparagusSensorPlugin.mm</c>.
+    /// <c>NX10SensorPlugin.mm</c>.
     /// </summary>
     public sealed class IosNativeMotionBridge : INativeMotionBridge, ISystemStateProvider
     {
 #if UNITY_IOS && !UNITY_EDITOR
-        [DllImport("__Internal")]
+        [DllImport("__Internal", EntryPoint = "nx10_sensor_is_available")]
         [return: MarshalAs(UnmanagedType.I1)]
-        private static extern bool AsparagusIos_IsAvailable();
+        private static extern bool Nx10SensorIsAvailable();
 
-        [DllImport("__Internal")]
+        [DllImport("__Internal", EntryPoint = "nx10_sensor_has_sensor")]
         [return: MarshalAs(UnmanagedType.I1)]
-        private static extern bool AsparagusIos_HasSensor(int sensorId);
+        private static extern bool Nx10SensorHasSensor(int sensorId);
 
-        [DllImport("__Internal")]
-        private static extern int AsparagusIos_StartSensor(int sensorId, int requestedHz, int bufferSeconds);
+        [DllImport("__Internal", EntryPoint = "nx10_sensor_start")]
+        private static extern int Nx10SensorStart(int sensorId, int requestedHz, int bufferSeconds);
 
-        [DllImport("__Internal")]
-        private static extern void AsparagusIos_StopSensor(int sensorId);
+        [DllImport("__Internal", EntryPoint = "nx10_sensor_stop")]
+        private static extern void Nx10SensorStop(int sensorId);
 
-        [DllImport("__Internal")]
-        private static extern void AsparagusIos_StopAll();
+        [DllImport("__Internal", EntryPoint = "nx10_sensor_stop_all")]
+        private static extern void Nx10SensorStopAll();
 
-        [DllImport("__Internal")]
-        private static extern void AsparagusIos_SetUnityPaused(
+        [DllImport("__Internal", EntryPoint = "nx10_sensor_set_unity_paused")]
+        private static extern void Nx10SensorSetUnityPaused(
             [MarshalAs(UnmanagedType.I1)] bool paused,
             int bufferSeconds);
 
-        [DllImport("__Internal")]
-        private static extern long AsparagusIos_GetSensorClockUs();
+        [DllImport("__Internal", EntryPoint = "nx10_sensor_get_clock_us")]
+        private static extern long Nx10SensorGetClockUs();
 
-        [DllImport("__Internal")]
-        private static extern int AsparagusIos_DrainPackedSamples(long[] outPackedBuffer, int maxSamples);
+        [DllImport("__Internal", EntryPoint = "nx10_sensor_drain")]
+        private static extern int Nx10SensorDrain(long[] outPackedBuffer, int maxSamples);
 
-        [DllImport("__Internal")]
+        [DllImport("__Internal", EntryPoint = "nx10_sensor_consume_overflow")]
         [return: MarshalAs(UnmanagedType.I1)]
-        private static extern bool AsparagusIos_ConsumeOverflow(int sensorId, out long outStartUs, out long outEndUs);
+        private static extern bool Nx10SensorConsumeOverflow(int sensorId, out long outStartUs, out long outEndUs);
 
-        [DllImport("__Internal")]
-        private static extern int AsparagusIos_ConsumeErrorCount();
+        [DllImport("__Internal", EntryPoint = "nx10_sensor_consume_error_count")]
+        private static extern int Nx10SensorConsumeErrorCount();
 
-        [DllImport("__Internal")]
-        private static extern float AsparagusIos_GetScreenBrightness();
+        [DllImport("__Internal", EntryPoint = "nx10_sensor_get_screen_brightness")]
+        private static extern float Nx10SensorGetScreenBrightness();
 
-        [DllImport("__Internal")]
-        private static extern int AsparagusIos_GetScreenLockedState();
+        [DllImport("__Internal", EntryPoint = "nx10_sensor_is_screen_locked")]
+        private static extern int Nx10SensorIsScreenLocked();
 #endif
 
         public CaptureSource SourceKind
@@ -71,7 +71,7 @@ namespace Asparagus.Sdk.Internal.Capture
 #if UNITY_IOS && !UNITY_EDITOR
                 try
                 {
-                    return AsparagusIos_IsAvailable();
+                    return Nx10SensorIsAvailable();
                 }
                 catch
                 {
@@ -100,7 +100,7 @@ namespace Asparagus.Sdk.Internal.Capture
 #if UNITY_IOS && !UNITY_EDITOR
             try
             {
-                return AsparagusIos_HasSensor((int)sensor);
+                return Nx10SensorHasSensor((int)sensor);
             }
             catch
             {
@@ -118,7 +118,7 @@ namespace Asparagus.Sdk.Internal.Capture
             {
                 int hz = requestedHz > int.MaxValue ? int.MaxValue : (int)requestedHz;
                 int bufS = bufferSeconds > int.MaxValue ? int.MaxValue : (int)bufferSeconds;
-                int status = AsparagusIos_StartSensor((int)sensor, hz, bufS);
+                int status = Nx10SensorStart((int)sensor, hz, bufS);
                 if (status == 1) return NativeSensorStartResult.Started;
                 if (status == 0) return NativeSensorStartResult.MissingOrRefused;
                 return NativeSensorStartResult.Error;
@@ -137,7 +137,7 @@ namespace Asparagus.Sdk.Internal.Capture
 #if UNITY_IOS && !UNITY_EDITOR
             try
             {
-                AsparagusIos_StopSensor((int)sensor);
+                Nx10SensorStop((int)sensor);
             }
             catch
             {
@@ -150,7 +150,7 @@ namespace Asparagus.Sdk.Internal.Capture
 #if UNITY_IOS && !UNITY_EDITOR
             try
             {
-                AsparagusIos_StopAll();
+                Nx10SensorStopAll();
             }
             catch
             {
@@ -164,7 +164,7 @@ namespace Asparagus.Sdk.Internal.Capture
             try
             {
                 int bufS = bufferSeconds > int.MaxValue ? int.MaxValue : (int)bufferSeconds;
-                AsparagusIos_SetUnityPaused(paused, bufS);
+                Nx10SensorSetUnityPaused(paused, bufS);
             }
             catch
             {
@@ -177,7 +177,7 @@ namespace Asparagus.Sdk.Internal.Capture
 #if UNITY_IOS && !UNITY_EDITOR
             try
             {
-                sensorTimeUs = AsparagusIos_GetSensorClockUs();
+                sensorTimeUs = Nx10SensorGetClockUs();
                 return true;
             }
             catch
@@ -208,7 +208,7 @@ namespace Asparagus.Sdk.Internal.Capture
             int limit = maxSamples < capSamples ? maxSamples : capSamples;
             try
             {
-                return AsparagusIos_DrainPackedSamples(destinationPacked, limit);
+                return Nx10SensorDrain(destinationPacked, limit);
             }
             catch
             {
@@ -224,7 +224,7 @@ namespace Asparagus.Sdk.Internal.Capture
 #if UNITY_IOS && !UNITY_EDITOR
             try
             {
-                return AsparagusIos_ConsumeOverflow((int)sensor, out startTimeUs, out endTimeUs);
+                return Nx10SensorConsumeOverflow((int)sensor, out startTimeUs, out endTimeUs);
             }
             catch
             {
@@ -244,7 +244,7 @@ namespace Asparagus.Sdk.Internal.Capture
 #if UNITY_IOS && !UNITY_EDITOR
             try
             {
-                int count = AsparagusIos_ConsumeErrorCount();
+                int count = Nx10SensorConsumeErrorCount();
                 return count > 0 ? count : 0;
             }
             catch
@@ -261,7 +261,7 @@ namespace Asparagus.Sdk.Internal.Capture
 #if UNITY_IOS && !UNITY_EDITOR
             try
             {
-                float b = AsparagusIos_GetScreenBrightness();
+                float b = Nx10SensorGetScreenBrightness();
                 if (float.IsNaN(b) || float.IsInfinity(b) || b < 0f)
                 {
                     brightness01 = 0d;
@@ -287,7 +287,7 @@ namespace Asparagus.Sdk.Internal.Capture
 #if UNITY_IOS && !UNITY_EDITOR
             try
             {
-                int state = AsparagusIos_GetScreenLockedState();
+                int state = Nx10SensorIsScreenLocked();
                 if (state < 0)
                 {
                     isLocked = false;

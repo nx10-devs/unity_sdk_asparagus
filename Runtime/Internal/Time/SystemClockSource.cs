@@ -2,7 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Threading;
 
-namespace Asparagus.Sdk.Internal.Time
+namespace NX10.Internal.Time
 {
     /// <summary>
     /// Thread-safe production <see cref="IClockSource"/> backed by <see cref="Stopwatch"/> with

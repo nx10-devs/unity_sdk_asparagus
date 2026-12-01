@@ -1,4 +1,4 @@
-namespace Asparagus.Sdk.Internal.Time
+namespace NX10.Internal.Time
 {
     /// <summary>
     /// Optional provider for native sensor clock readings (<c>CLOCK_SENSOR</c>).

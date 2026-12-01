@@ -1,11 +1,12 @@
 {
-    "name": "Asparagus.Sdk.Samples.StageTestHarness",
-    "rootNamespace": "Asparagus.Sdk.Samples",
+    "name": "NX10.Sdk.Editor",
+    "rootNamespace": "NX10.Editor",
     "references": [
-        "GUID:48c140062cb74004b910e4db1ca6d62f",
-        "GUID:75469ad4d38634e559750d17036d5f7c"
+        "GUID:48c140062cb74004b910e4db1ca6d62f"
     ],
-    "includePlatforms": [],
+    "includePlatforms": [
+        "Editor"
+    ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": false,

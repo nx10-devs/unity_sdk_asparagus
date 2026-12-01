@@ -1,4 +1,4 @@
-namespace Asparagus.Sdk.Internal.Tracking
+namespace NX10.Internal.Tracking
 {
     /// <summary>
     /// Shared per-window sequential call counter (<c>1, 2, 3, ...</c>) across game events,

@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Encoding;
+using NX10.Contracts;
+using NX10.Internal.Encoding;
 using NUnit.Framework;
 
-namespace Asparagus.Sdk.Tests
+namespace NX10.Tests
 {
     [TestFixture]
     public sealed class Milestone1ContractAndCodecTests
@@ -392,7 +392,7 @@ namespace Asparagus.Sdk.Tests
                     ""token"": ""jwt-opaque"",
                     ""token_expires_utc_ms"": ""1794823260000"",
                     ""serverUtcMs"": 1794736860000,
-                    ""batch_endpoint"": ""https://stage.example/asparagus/v1/batches"",
+                    ""batch_endpoint"": ""https://stage.example/nx10/v1/batches"",
                     ""access_request_endpoint"": ""https://stage.example/access"",
                     ""forgetRequestEndpoint"": ""https://stage.example/forget"",
                     ""unknown_data_field"": 999,
@@ -439,7 +439,7 @@ namespace Asparagus.Sdk.Tests
             Assert.AreEqual("jwt-opaque", resp.Token);
             Assert.AreEqual(1794823260000L, resp.TokenExpiresUtcMs);
             Assert.AreEqual(1794736860000L, resp.ServerUtcMs);
-            Assert.AreEqual("https://stage.example/asparagus/v1/batches", resp.BatchEndpoint);
+            Assert.AreEqual("https://stage.example/nx10/v1/batches", resp.BatchEndpoint);
             Assert.AreEqual("https://stage.example/access", resp.AccessRequestEndpoint);
             Assert.AreEqual("https://stage.example/forget", resp.ForgetRequestEndpoint);
 

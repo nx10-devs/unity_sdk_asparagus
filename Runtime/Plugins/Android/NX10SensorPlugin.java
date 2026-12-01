@@ -1,4 +1,4 @@
-package com.asparagus.sdk;
+package com.nx10.sdk;
 
 import android.app.Activity;
 import android.app.KeyguardManager;
@@ -18,14 +18,14 @@ import java.lang.reflect.Field;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Off-thread native Android sensor capture and system-state plugin for the Asparagus Unity SDK.
+ * Off-thread native Android sensor capture and system-state plugin for the NX10 Unity SDK.
  *
  * <p>Uses a single background {@link HandlerThread} and pre-allocated primitive circular ring
  * buffers per sensor so capture runs independently of Unity's frame rate and continues through
  * full-screen ads while Unity is paused. All entry points and callbacks catch {@link Throwable}
  * so native errors can never crash the host game.</p>
  */
-public final class AsparagusSensorPlugin {
+public final class NX10SensorPlugin {
     public static final int SENSOR_ACCELEROMETER = 1;
     public static final int SENSOR_GYROSCOPE = 2;
     public static final int SENSOR_GRAVITY = 3;
@@ -56,7 +56,7 @@ public final class AsparagusSensorPlugin {
         }
     }
 
-    private AsparagusSensorPlugin() {
+    private NX10SensorPlugin() {
     }
 
     private static final class SensorRing {
@@ -540,7 +540,7 @@ public final class AsparagusSensorPlugin {
             return;
         }
 
-        HandlerThread thread = new HandlerThread("AsparagusSensorThread");
+        HandlerThread thread = new HandlerThread("NX10Sensors");
         thread.setDaemon(true);
         thread.start();
         s_sensorThread = thread;

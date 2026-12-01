@@ -5,7 +5,7 @@ using System.Diagnostics;
 using UnityEngine.Networking;
 #endif
 
-namespace Asparagus.Sdk.Internal.Network
+namespace NX10.Internal.Network
 {
     /// <summary>
     /// Non-blocking <c>UnityWebRequest</c> HTTP POST transport with strict native disposal,

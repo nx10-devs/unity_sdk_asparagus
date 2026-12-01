@@ -3,16 +3,16 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using Asparagus.Sdk;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Capture;
-using Asparagus.Sdk.Internal.Encoding;
-using Asparagus.Sdk.Internal.Network;
-using Asparagus.Sdk.Internal.Runtime;
-using Asparagus.Sdk.Internal.Time;
+using NX10;
+using NX10.Contracts;
+using NX10.Internal.Capture;
+using NX10.Internal.Encoding;
+using NX10.Internal.Network;
+using NX10.Internal.Runtime;
+using NX10.Internal.Time;
 using NUnit.Framework;
 
-namespace Asparagus.Sdk.Tests
+namespace NX10.Tests
 {
     [TestFixture]
     public sealed class Milestone20HandlesTypesAndStateBuilderTests
@@ -22,15 +22,15 @@ namespace Asparagus.Sdk.Tests
         [SetUp]
         public void SetUp()
         {
-            _tempDir = Path.Combine(Path.GetTempPath(), "asparagus_m20_test_" + Guid.NewGuid().ToString("N"));
+            _tempDir = Path.Combine(Path.GetTempPath(), "nx10_m20_test_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tempDir);
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
         }
 
         [TearDown]
         public void TearDown()
         {
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
             try
             {
                 if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))
@@ -50,82 +50,82 @@ namespace Asparagus.Sdk.Tests
         [Test]
         public void SmartPresetStructs_MatchCoreEventsJson_TrimCustom_AndConvertImplicitly()
         {
-            // AsparagusView
-            Assert.AreEqual("main_menu", AsparagusView.MainMenu.Value);
-            Assert.AreEqual("settings", AsparagusView.Settings.Value);
-            Assert.AreEqual("level_results", AsparagusView.LevelResults.Value);
-            Assert.AreEqual("gameplay", (string)AsparagusView.Gameplay);
-            Assert.AreEqual("map", AsparagusView.Map.Value);
-            Assert.AreEqual("inventory", AsparagusView.Inventory.Value);
-            Assert.AreEqual("shop", AsparagusView.Shop.Value);
-            Assert.AreEqual("interstitial_ad", AsparagusView.InterstitialAd.Value);
-            Assert.AreEqual("rewarded_ad", AsparagusView.RewardedAd.Value);
+            // NX10View
+            Assert.AreEqual("main_menu", NX10View.MainMenu.Value);
+            Assert.AreEqual("settings", NX10View.Settings.Value);
+            Assert.AreEqual("level_results", NX10View.LevelResults.Value);
+            Assert.AreEqual("gameplay", (string)NX10View.Gameplay);
+            Assert.AreEqual("map", NX10View.Map.Value);
+            Assert.AreEqual("inventory", NX10View.Inventory.Value);
+            Assert.AreEqual("shop", NX10View.Shop.Value);
+            Assert.AreEqual("interstitial_ad", NX10View.InterstitialAd.Value);
+            Assert.AreEqual("rewarded_ad", NX10View.RewardedAd.Value);
 
-            AsparagusView customView = AsparagusView.Custom("  vip_shop  ");
+            NX10View customView = NX10View.Custom("  vip_shop  ");
             Assert.IsTrue(customView.IsValid);
             Assert.AreEqual("vip_shop", customView.Value);
-            AsparagusView implicitView = "vip_shop";
+            NX10View implicitView = "vip_shop";
             Assert.IsTrue(customView == implicitView);
             Assert.IsFalse(customView != implicitView);
             Assert.AreEqual(customView.GetHashCode(), implicitView.GetHashCode());
-            Assert.IsFalse(AsparagusView.Custom("   ").IsValid);
-            Assert.IsFalse(AsparagusView.Custom(null).IsValid);
-            Assert.IsFalse(default(AsparagusView).IsValid);
-            Assert.AreEqual(string.Empty, default(AsparagusView).Value);
+            Assert.IsFalse(NX10View.Custom("   ").IsValid);
+            Assert.IsFalse(NX10View.Custom(null).IsValid);
+            Assert.IsFalse(default(NX10View).IsValid);
+            Assert.AreEqual(string.Empty, default(NX10View).Value);
 
-            // AsparagusAdType
-            Assert.AreEqual("interstitial", (string)AsparagusAdType.Interstitial);
-            Assert.AreEqual("rewarded", AsparagusAdType.Rewarded.Value);
-            Assert.AreEqual("banner", AsparagusAdType.Banner.Value);
-            Assert.AreEqual("app_start", AsparagusAdType.AppStart.Value);
-            Assert.AreEqual("native_feed", AsparagusAdType.Custom(" native_feed ").Value);
+            // NX10AdType
+            Assert.AreEqual("interstitial", (string)NX10AdType.Interstitial);
+            Assert.AreEqual("rewarded", NX10AdType.Rewarded.Value);
+            Assert.AreEqual("banner", NX10AdType.Banner.Value);
+            Assert.AreEqual("app_start", NX10AdType.AppStart.Value);
+            Assert.AreEqual("native_feed", NX10AdType.Custom(" native_feed ").Value);
 
-            // AsparagusOfferType / Trigger / HideReason
-            Assert.AreEqual("upgrade_speed", AsparagusOfferType.UpgradeSpeed.Value);
-            Assert.AreEqual("coins", AsparagusOfferType.Coins.Value);
-            Assert.AreEqual("diamonds", AsparagusOfferType.Diamonds.Value);
-            Assert.AreEqual("extra_life", AsparagusOfferType.ExtraLife.Value);
+            // NX10OfferType / Trigger / HideReason
+            Assert.AreEqual("upgrade_speed", NX10OfferType.UpgradeSpeed.Value);
+            Assert.AreEqual("coins", NX10OfferType.Coins.Value);
+            Assert.AreEqual("diamonds", NX10OfferType.Diamonds.Value);
+            Assert.AreEqual("extra_life", NX10OfferType.ExtraLife.Value);
 
-            Assert.AreEqual("low_coins_balance", AsparagusOfferTrigger.LowCoinsBalance.Value);
-            Assert.AreEqual("revive_player", AsparagusOfferTrigger.RevivePlayer.Value);
-            Assert.AreEqual("level_failed", AsparagusOfferTrigger.LevelFailed.Value);
+            Assert.AreEqual("low_coins_balance", NX10OfferTrigger.LowCoinsBalance.Value);
+            Assert.AreEqual("revive_player", NX10OfferTrigger.RevivePlayer.Value);
+            Assert.AreEqual("level_failed", NX10OfferTrigger.LevelFailed.Value);
 
-            Assert.AreEqual("user_closed", AsparagusOfferHideReason.UserClosed.Value);
-            Assert.AreEqual("view_changed", AsparagusOfferHideReason.ViewChanged.Value);
-            Assert.AreEqual("expired", AsparagusOfferHideReason.Expired.Value);
-            Assert.AreEqual("accepted", AsparagusOfferHideReason.Accepted.Value);
+            Assert.AreEqual("user_closed", NX10OfferHideReason.UserClosed.Value);
+            Assert.AreEqual("view_changed", NX10OfferHideReason.ViewChanged.Value);
+            Assert.AreEqual("expired", NX10OfferHideReason.Expired.Value);
+            Assert.AreEqual("accepted", NX10OfferHideReason.Accepted.Value);
 
             // Level triggers
-            Assert.AreEqual("objective_met", AsparagusLevelSuccessTrigger.ObjectiveMet.Value);
-            Assert.AreEqual("time_survived", AsparagusLevelSuccessTrigger.TimeSurvived.Value);
-            Assert.AreEqual("time_expired", AsparagusLevelFailTrigger.TimeExpired.Value);
-            Assert.AreEqual("player_died", AsparagusLevelFailTrigger.PlayerDied.Value);
+            Assert.AreEqual("objective_met", NX10LevelSuccessTrigger.ObjectiveMet.Value);
+            Assert.AreEqual("time_survived", NX10LevelSuccessTrigger.TimeSurvived.Value);
+            Assert.AreEqual("time_expired", NX10LevelFailTrigger.TimeExpired.Value);
+            Assert.AreEqual("player_died", NX10LevelFailTrigger.PlayerDied.Value);
         }
 
         // ====================================================================
-        // 2. AsparagusAdHandle + Decision 209 Protection + Multi-Ad Set + Banner
+        // 2. NX10AdHandle + Decision 209 Protection + Multi-Ad Set + Banner
         // ====================================================================
 
         [Test]
-        public void AsparagusAdHandle_IdempotentAcrossCopies_ProtectsDecision209_SupportsRevenueSetAndBanner()
+        public void NX10AdHandle_IdempotentAcrossCopies_ProtectsDecision209_SupportsRevenueSetAndBanner()
         {
             FakeClock clock = new FakeClock();
             MockHttpTransport http = new MockHttpTransport();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http))
+            using (NX10Runtime rt = CreateRuntime(clock, http))
             {
                 http.EnqueueJson(200L, MakeSessionJson("ses-ad", clock.WallUtcMs));
-                Assert.IsTrue(rt.StartSession(AsparagusEnvironment.Staging, "key"));
+                Assert.IsTrue(rt.StartSession(NX10Environment.Staging, "key"));
 
                 // 2a. Banner ad overlaps cleanly while interstitial plays
-                AsparagusAdHandle banner = rt.StartBannerAd(placement: "bottom");
+                NX10AdHandle banner = rt.StartBannerAd(placement: "bottom");
                 Assert.IsTrue(banner.IsValid);
                 Assert.IsTrue(banner.IsBanner);
                 Assert.IsNull(banner.AdsInSet);
                 Assert.IsNull(banner.AdNumber);
 
                 // 2b. Interstitial ad -> Decision 209 counts move immediately to (1, 1)
-                AsparagusAdHandle ad = rt.StartAd(AsparagusAdType.Interstitial, placement: "level_end");
+                NX10AdHandle ad = rt.StartAd(NX10AdType.Interstitial, placement: "level_end");
                 Assert.IsTrue(ad.IsValid);
                 Assert.IsFalse(ad.IsBanner);
                 Assert.IsFalse(ad.IsFinished);
@@ -138,7 +138,7 @@ namespace Asparagus.Sdk.Tests
                 Assert.AreEqual(1L, duringAd.InterstitialQuitCount);
 
                 // Copy struct by value -> finish original -> copy must ALSO see IsFinished == true & reject double-finish!
-                AsparagusAdHandle copy = ad;
+                NX10AdHandle copy = ad;
                 Assert.IsTrue(ad.Finish(completed: true));
                 Assert.IsTrue(ad.IsFinished);
                 Assert.IsTrue(copy.IsFinished);
@@ -158,8 +158,8 @@ namespace Asparagus.Sdk.Tests
                 Assert.IsFalse(banner.Finish());
 
                 // 2c. Multi-ad rewarded set sharing same groupId
-                AsparagusAdHandle rew1 = rt.StartAd(AsparagusAdType.Rewarded, placement: "revive", adsInSet: 2, adNumber: 1);
-                AsparagusAdHandle rew2 = rew1.StartNextAdInSet(completedCurrent: true);
+                NX10AdHandle rew1 = rt.StartAd(NX10AdType.Rewarded, placement: "revive", adsInSet: 2, adNumber: 1);
+                NX10AdHandle rew2 = rew1.StartNextAdInSet(completedCurrent: true);
                 Assert.IsTrue(rew1.IsFinished);
                 Assert.IsTrue(rew2.IsValid);
                 Assert.AreEqual(rew1.Id, rew2.Id, "Next ad in set must share group id.");
@@ -207,33 +207,33 @@ namespace Asparagus.Sdk.Tests
         }
 
         // ====================================================================
-        // 3. AsparagusOfferHandle
+        // 3. NX10OfferHandle
         // ====================================================================
 
         [Test]
-        public void AsparagusOfferHandle_OpensAndClosesRewardedOfferSpanIdempotently()
+        public void NX10OfferHandle_OpensAndClosesRewardedOfferSpanIdempotently()
         {
             FakeClock clock = new FakeClock();
             MockHttpTransport http = new MockHttpTransport();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http))
+            using (NX10Runtime rt = CreateRuntime(clock, http))
             {
                 http.EnqueueJson(200L, MakeSessionJson("ses-offer", clock.WallUtcMs));
-                Assert.IsTrue(rt.StartSession(AsparagusEnvironment.Staging, "key"));
+                Assert.IsTrue(rt.StartSession(NX10Environment.Staging, "key"));
 
-                AsparagusOfferHandle offer = rt.ShowRewardedOffer(
-                    AsparagusOfferType.ExtraLife,
+                NX10OfferHandle offer = rt.ShowRewardedOffer(
+                    NX10OfferType.ExtraLife,
                     1,
-                    AsparagusOfferTrigger.RevivePlayer);
+                    NX10OfferTrigger.RevivePlayer);
                 Assert.IsTrue(offer.IsValid);
                 Assert.IsFalse(offer.IsHidden);
                 Assert.IsNotEmpty(offer.Id);
 
-                AsparagusOfferHandle copy = offer;
-                Assert.IsTrue(offer.Hide(AsparagusOfferHideReason.Accepted));
+                NX10OfferHandle copy = offer;
+                Assert.IsTrue(offer.Hide(NX10OfferHideReason.Accepted));
                 Assert.IsTrue(offer.IsHidden);
                 Assert.IsTrue(copy.IsHidden);
-                Assert.IsFalse(copy.Hide(AsparagusOfferHideReason.UserClosed), "Duplicate Hide on copy must return false.");
+                Assert.IsFalse(copy.Hide(NX10OfferHideReason.UserClosed), "Duplicate Hide on copy must return false.");
 
                 Assert.IsTrue(rt.ForceCloseCurrentWindow(CloseReason.WindowFull));
                 http.EnqueueResponse(200L, new byte[] { 0x08, 0x01 });
@@ -254,36 +254,36 @@ namespace Asparagus.Sdk.Tests
         }
 
         // ====================================================================
-        // 4. AsparagusLevelHandle (Auto Duration + Double-Close Protection)
+        // 4. NX10LevelHandle (Auto Duration + Double-Close Protection)
         // ====================================================================
 
         [Test]
-        public void AsparagusLevelHandle_AutoMeasuresDuration_AndPreventsDoubleClose()
+        public void NX10LevelHandle_AutoMeasuresDuration_AndPreventsDoubleClose()
         {
             FakeClock clock = new FakeClock();
             MockHttpTransport http = new MockHttpTransport();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http))
+            using (NX10Runtime rt = CreateRuntime(clock, http))
             {
                 http.EnqueueJson(200L, MakeSessionJson("ses-lvl", clock.WallUtcMs));
-                Assert.IsTrue(rt.StartSession(AsparagusEnvironment.Staging, "key"));
+                Assert.IsTrue(rt.StartSession(NX10Environment.Staging, "key"));
 
                 // Attempt 1: Succeed with automatic elapsed duration (37.5s)
-                AsparagusLevelHandle lvl1 = rt.StartLevel("world_1_3", attemptNumber: 2, difficulty: 0.7);
+                NX10LevelHandle lvl1 = rt.StartLevel("world_1_3", attemptNumber: 2, difficulty: 0.7);
                 Assert.IsTrue(lvl1.IsValid);
                 Assert.IsFalse(lvl1.IsClosed);
 
-                AsparagusLevelHandle lvl1Copy = lvl1;
+                NX10LevelHandle lvl1Copy = lvl1;
                 clock.AdvanceUs(37500000L);
                 Assert.IsTrue(lvl1.Succeed(score: 9800));
                 Assert.IsTrue(lvl1.IsClosed);
                 Assert.IsTrue(lvl1Copy.IsClosed);
-                Assert.IsFalse(lvl1Copy.Fail(score: 0, trigger: AsparagusLevelFailTrigger.PlayerDied), "Fail after Succeed must be ignored.");
+                Assert.IsFalse(lvl1Copy.Fail(score: 0, trigger: NX10LevelFailTrigger.PlayerDied), "Fail after Succeed must be ignored.");
 
                 // Attempt 2: Fail with explicit trigger & auto duration (12.25s)
-                AsparagusLevelHandle lvl2 = rt.StartLevel("world_1_4", attemptNumber: 1);
+                NX10LevelHandle lvl2 = rt.StartLevel("world_1_4", attemptNumber: 1);
                 clock.AdvanceUs(12250000L);
-                Assert.IsTrue(lvl2.Fail(score: 120, trigger: AsparagusLevelFailTrigger.TimeExpired));
+                Assert.IsTrue(lvl2.Fail(score: 120, trigger: NX10LevelFailTrigger.TimeExpired));
                 Assert.IsFalse(lvl2.Succeed());
 
                 Assert.IsTrue(rt.ForceCloseCurrentWindow(CloseReason.WindowFull));
@@ -311,25 +311,25 @@ namespace Asparagus.Sdk.Tests
         }
 
         // ====================================================================
-        // 5. AsparagusStateApi & Fluent Batch Builder
+        // 5. NX10StateApi & Fluent Batch Builder
         // ====================================================================
 
         [Test]
-        public void AsparagusStateApi_AndFluentBatchBuilder_EmitSinglePatchedVersion_AndRejectNx10()
+        public void NX10StateApi_AndFluentBatchBuilder_EmitSinglePatchedVersion_AndRejectNx10()
         {
             FakeClock clock = new FakeClock();
             MockHttpTransport http = new MockHttpTransport();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http))
+            using (NX10Runtime rt = CreateRuntime(clock, http))
             {
                 http.EnqueueJson(200L, MakeSessionJson("ses-state", clock.WallUtcMs));
-                Assert.IsTrue(rt.StartSession(AsparagusEnvironment.Staging, "key"));
+                Assert.IsTrue(rt.StartSession(NX10Environment.Staging, "key"));
 
                 uint vBefore = rt.GetStatusSnapshot().CurrentStateVersion;
 
                 // Batch 1: 5 standard attributes in a single atomic version bump
                 rt.SetAttributes(b => b
-                    .SetView(AsparagusView.Gameplay)
+                    .SetView(NX10View.Gameplay)
                     .SetNoAds(true)
                     .SetBalance("coins", 500)
                     .SetPlayerHealth(80, 100));
@@ -398,9 +398,9 @@ namespace Asparagus.Sdk.Tests
             return decoded;
         }
 
-        private AsparagusRuntime CreateRuntime(FakeClock clock, MockHttpTransport http)
+        private NX10Runtime CreateRuntime(FakeClock clock, MockHttpTransport http)
         {
-            return new AsparagusRuntime(new AsparagusRuntimeOptions
+            return new NX10Runtime(new NX10RuntimeOptions
             {
                 SdkVersion = new SdkVersion(1, 3, 0),
                 StorageBaseDirectory = _tempDir,

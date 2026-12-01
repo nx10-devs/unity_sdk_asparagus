@@ -1,31 +1,31 @@
 using System;
 using System.Collections.Generic;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Capture;
-using Asparagus.Sdk.Internal.Network;
-using Asparagus.Sdk.Internal.Runtime;
+using NX10.Contracts;
+using NX10.Internal.Capture;
+using NX10.Internal.Network;
+using NX10.Internal.Runtime;
 
-namespace Asparagus.Sdk
+namespace NX10
 {
     /// <summary>
-    /// Fault-contained public static facade for the Asparagus Unity SDK (Schema v3).
+    /// Fault-contained public static facade for the NX10 Unity SDK (Schema v3).
     /// Lazily auto-bootstraps its hidden <c>DontDestroyOnLoad</c> runtime host on first session start
     /// (zero scene/prefab wiring required). No method ever throws an exception into host game code.
     /// </summary>
-    public static class AsparagusSDK
+    public static class NX10SDK
     {
-        public static readonly SdkVersion SdkVersion = new SdkVersion(1, 4, 0);
+        public static readonly SdkVersion SdkVersion = new SdkVersion(2, 0, 0);
 
         private sealed class StaticEventSink : IEventSink
         {
             public void SendEvent(string eventName, IReadOnlyDictionary<string, Value> eventData = null, string span = null)
             {
-                AsparagusSDK.SendEvent(eventName, eventData, span);
+                NX10SDK.SendEvent(eventName, eventData, span);
             }
 
             public void SendOutcomeEvent(string eventName, string outcome, IReadOnlyDictionary<string, Value> eventData = null, string span = null)
             {
-                AsparagusSDK.SendOutcomeEvent(eventName, outcome, eventData, span);
+                NX10SDK.SendOutcomeEvent(eventName, outcome, eventData, span);
             }
         }
 
@@ -33,33 +33,33 @@ namespace Asparagus.Sdk
         {
             public void SetAttribute(string key, Value value)
             {
-                AsparagusSDK.SetAttribute(key, value);
+                NX10SDK.SetAttribute(key, value);
             }
 
             public void SetAttributes(IReadOnlyDictionary<string, Value> attributes)
             {
-                AsparagusSDK.SetAttributes(attributes);
+                NX10SDK.SetAttributes(attributes);
             }
 
             public void RemoveAttribute(string key)
             {
-                AsparagusSDK.RemoveAttribute(key);
+                NX10SDK.RemoveAttribute(key);
             }
 
             public void ClearAttributes()
             {
-                AsparagusSDK.ClearAttributes();
+                NX10SDK.ClearAttributes();
             }
         }
 
         private static readonly object Sync = new object();
         private static readonly CoreEventSender StaticCoreEventSender = new CoreEventSender(new StaticEventSink(), ReadActiveSteadyTimeUs);
-        private static readonly AsparagusStateApi StaticStateApi = new AsparagusStateApi(new StaticStateSink());
+        private static readonly NX10StateApi StaticStateApi = new NX10StateApi(new StaticStateSink());
 
-        private static AsparagusConfiguration _configuredOverride;
-        private static AsparagusRuntime _runtime;
+        private static NX10Configuration _configuredOverride;
+        private static NX10Runtime _runtime;
 #if UNITY_5_3_OR_NEWER
-        private static AsparagusBehaviour _behaviour;
+        private static NX10Behaviour _behaviour;
 #endif
 
         public static CoreEventSender SendCoreEvent
@@ -67,18 +67,18 @@ namespace Asparagus.Sdk
             get { return StaticCoreEventSender; }
         }
 
-        public static AsparagusStateApi State
+        public static NX10StateApi State
         {
             get { return StaticStateApi; }
         }
 
-        public static AsparagusAdHandle StartBannerAd(string placement = null, string customId = null)
+        public static NX10AdHandle StartBannerAd(string placement = null, string customId = null)
         {
             return StaticCoreEventSender.StartBannerAd(placement, customId);
         }
 
-        public static AsparagusAdHandle StartAd(
-            AsparagusAdType type,
+        public static NX10AdHandle StartAd(
+            NX10AdType type,
             string placement = null,
             int adsInSet = 1,
             int adNumber = 1,
@@ -87,16 +87,16 @@ namespace Asparagus.Sdk
             return StaticCoreEventSender.StartAd(type, placement, adsInSet, adNumber, groupId);
         }
 
-        public static AsparagusOfferHandle ShowRewardedOffer(
-            AsparagusOfferType type,
+        public static NX10OfferHandle ShowRewardedOffer(
+            NX10OfferType type,
             double amount,
-            AsparagusOfferTrigger trigger,
+            NX10OfferTrigger trigger,
             string customId = null)
         {
             return StaticCoreEventSender.ShowRewardedOffer(type, amount, trigger, customId);
         }
 
-        public static AsparagusLevelHandle StartLevel(
+        public static NX10LevelHandle StartLevel(
             string level,
             int? attemptNumber = null,
             double? difficulty = null)
@@ -104,12 +104,12 @@ namespace Asparagus.Sdk
             return StaticCoreEventSender.StartLevel(level, attemptNumber, difficulty);
         }
 
-        public static void Configure(AsparagusConfiguration config)
+        public static void Configure(NX10Configuration config)
         {
             try
             {
-                AsparagusRuntime rt;
-                AsparagusConfiguration effective;
+                NX10Runtime rt;
+                NX10Configuration effective;
                 lock (Sync)
                 {
                     _configuredOverride = config != null ? config.Clone() : null;
@@ -127,7 +127,7 @@ namespace Asparagus.Sdk
             }
         }
 
-        public static AsparagusConfiguration GetActiveConfiguration()
+        public static NX10Configuration GetActiveConfiguration()
         {
             try
             {
@@ -138,7 +138,7 @@ namespace Asparagus.Sdk
             }
             catch
             {
-                return new AsparagusConfiguration();
+                return new NX10Configuration();
             }
         }
 
@@ -170,12 +170,12 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusConfiguration activeConfig = GetActiveConfiguration();
-                AsparagusRuntime rt = EnsureRuntime();
+                NX10Configuration activeConfig = GetActiveConfiguration();
+                NX10Runtime rt = EnsureRuntime();
                 if (rt == null)
                 {
                     SafeInvokeSessionStartCallback(onCompleted, new SessionStartResult(
-                        false, false, 0L, string.Empty, string.Empty, AsparagusEnvironment.Staging, "SDK runtime unavailable."));
+                        false, false, 0L, string.Empty, string.Empty, NX10Environment.Staging, "SDK runtime unavailable."));
                     return false;
                 }
 
@@ -185,18 +185,18 @@ namespace Asparagus.Sdk
             catch
             {
                 SafeInvokeSessionStartCallback(onCompleted, new SessionStartResult(
-                    false, false, 0L, string.Empty, string.Empty, AsparagusEnvironment.Staging, "Unexpected error starting session."));
+                    false, false, 0L, string.Empty, string.Empty, NX10Environment.Staging, "Unexpected error starting session."));
                 return false;
             }
         }
 
         public static bool StartSession(
-            AsparagusEnvironment environment,
+            NX10Environment environment,
             string apiKey,
             Action<SessionStartResult> onCompleted)
         {
             return StartSession(
-                AsparagusEndpoints.GetControlPlaneBaseUrl(environment),
+                NX10Endpoints.GetControlPlaneBaseUrl(environment),
                 apiKey,
                 null,
                 null,
@@ -206,7 +206,7 @@ namespace Asparagus.Sdk
         }
 
         public static bool StartSession(
-            AsparagusEnvironment environment,
+            NX10Environment environment,
             string apiKey,
             IReadOnlyDictionary<string, Value> sessionProperties = null,
             string appVersion = null,
@@ -215,7 +215,7 @@ namespace Asparagus.Sdk
             Action<SessionStartResult> onCompleted = null)
         {
             return StartSession(
-                AsparagusEndpoints.GetControlPlaneBaseUrl(environment),
+                NX10Endpoints.GetControlPlaneBaseUrl(environment),
                 apiKey,
                 sessionProperties,
                 appVersion,
@@ -232,7 +232,7 @@ namespace Asparagus.Sdk
             bool demo = false)
         {
             return StartSession(
-                AsparagusTransportCoordinator.DefaultControlPlaneBaseUrl,
+                NX10TransportCoordinator.DefaultControlPlaneBaseUrl,
                 apiKey,
                 sessionProperties,
                 appVersion,
@@ -251,12 +251,12 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = EnsureRuntime();
+                NX10Runtime rt = EnsureRuntime();
                 if (rt == null)
                 {
                     SafeInvokeSessionStartCallback(onCompleted, new SessionStartResult(
                         false, false, 0L, string.Empty, string.Empty,
-                        AsparagusEndpoints.ClassifyEnvironment(controlPlaneBaseUrl),
+                        NX10Endpoints.ClassifyEnvironment(controlPlaneBaseUrl),
                         "SDK runtime unavailable."));
                     return false;
                 }
@@ -267,18 +267,18 @@ namespace Asparagus.Sdk
             {
                 SafeInvokeSessionStartCallback(onCompleted, new SessionStartResult(
                     false, false, 0L, string.Empty, string.Empty,
-                    AsparagusEndpoints.ClassifyEnvironment(controlPlaneBaseUrl),
+                    NX10Endpoints.ClassifyEnvironment(controlPlaneBaseUrl),
                     "Unexpected error starting session."));
                 return false;
             }
         }
 
-        [Obsolete("Stage session start is live on the Control Plane; use AsparagusSDK.StartSession(apiKey) instead.")]
+        [Obsolete("Stage session start is live on the Control Plane; use NX10SDK.StartSession(apiKey) instead.")]
         public static bool StartSessionWithStageOverride(StageBootstrapConfig stageConfig)
         {
             try
             {
-                AsparagusRuntime rt = EnsureRuntime();
+                NX10Runtime rt = EnsureRuntime();
                 return rt != null && rt.StartSessionWithStageOverride(stageConfig);
             }
             catch
@@ -287,12 +287,12 @@ namespace Asparagus.Sdk
             }
         }
 
-        [Obsolete("Stage session start is live on the Control Plane; use AsparagusSDK.StartSession(apiKey) instead.")]
+        [Obsolete("Stage session start is live on the Control Plane; use NX10SDK.StartSession(apiKey) instead.")]
         public static void UpdateStageToken(string newToken)
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.UpdateStageToken(newToken);
@@ -307,7 +307,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.StopSession();
@@ -322,7 +322,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.StartTelemetry();
@@ -337,7 +337,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.StopTelemetry();
@@ -352,7 +352,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.SetTouchPaused(paused);
@@ -367,7 +367,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.SendEvent(eventName, eventData, span);
@@ -382,7 +382,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.SendOutcomeEvent(eventName, outcome, eventData, span);
@@ -393,7 +393,7 @@ namespace Asparagus.Sdk
             }
         }
 
-        public static void SetAttributes(Action<AsparagusAttributesBatchBuilder> configure)
+        public static void SetAttributes(Action<NX10AttributesBatchBuilder> configure)
         {
             StaticStateApi.Batch(configure);
         }
@@ -402,7 +402,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.SetAttributes(attributes);
@@ -417,7 +417,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.SetAttribute(key, value);
@@ -447,7 +447,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.RemoveAttribute(key);
@@ -462,7 +462,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.ClearAttributes();
@@ -477,7 +477,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.PersonalDataRequested(jsonBody, callback);
@@ -496,7 +496,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.PersonalDataRequested(dryRun, callback);
@@ -515,7 +515,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.PersonalDataDeletionRequested(jsonBody, callback);
@@ -534,7 +534,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.PersonalDataDeletionRequested(dryRun, callback);
@@ -549,7 +549,7 @@ namespace Asparagus.Sdk
             }
         }
 
-        [Obsolete("Turnip activity prediction is not supported in Asparagus v3. Always returns not available with zero network calls.")]
+        [Obsolete("Turnip activity prediction is not supported in NX10 v3. Always returns not available with zero network calls.")]
         public static void RequestActivity(Action<bool, string> callback = null)
         {
             try
@@ -561,7 +561,7 @@ namespace Asparagus.Sdk
             }
         }
 
-        [Obsolete("Turnip affect prediction is not supported in Asparagus v3. Always returns not available with zero network calls.")]
+        [Obsolete("Turnip affect prediction is not supported in NX10 v3. Always returns not available with zero network calls.")]
         public static void RequestAffect(Action<bool, float, string> callback = null)
         {
             try
@@ -573,12 +573,12 @@ namespace Asparagus.Sdk
             }
         }
 
-        [Obsolete("Use SendEvent or SendCoreEvent instead. Forwards directly into the Asparagus event pipeline with zero Turnip network calls.")]
+        [Obsolete("Use SendEvent or SendCoreEvent instead. Forwards directly into the NX10 event pipeline with zero Turnip network calls.")]
         public static void FireEvent(string eventName, IReadOnlyDictionary<string, Value> eventData = null, string source = null)
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.FireEvent(eventName, eventData, source);
@@ -593,7 +593,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 return rt != null && rt.ForceCloseCurrentWindow(reason);
             }
             catch
@@ -614,7 +614,7 @@ namespace Asparagus.Sdk
 
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt == null)
                 {
                     error = "SDK is not initialized.";
@@ -634,7 +634,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.InjectSimulatedMotionSample(in sample);
@@ -649,7 +649,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 if (rt != null)
                 {
                     rt.InjectSimulatedTouchSample(in sample);
@@ -664,7 +664,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 return rt != null ? rt.GetAdPropensity() : AdPropensityResult.NotPermitted();
             }
             catch
@@ -703,7 +703,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 return rt != null ? rt.GetAdPropensityFeatures() : default;
             }
             catch
@@ -712,11 +712,11 @@ namespace Asparagus.Sdk
             }
         }
 
-        public static AsparagusStatusSnapshot GetStatusSnapshot()
+        public static NX10StatusSnapshot GetStatusSnapshot()
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 return rt != null ? rt.GetStatusSnapshot() : default;
             }
             catch
@@ -729,7 +729,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = GetRuntimeOrNull();
+                NX10Runtime rt = GetRuntimeOrNull();
                 return rt != null ? rt.CurrentUnityTimeUs : 0L;
             }
             catch
@@ -742,9 +742,9 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rtToShutdown;
+                NX10Runtime rtToShutdown;
 #if UNITY_5_3_OR_NEWER
-                AsparagusBehaviour hostToDestroy;
+                NX10Behaviour hostToDestroy;
 #endif
                 lock (Sync)
                 {
@@ -767,7 +767,7 @@ namespace Asparagus.Sdk
                 {
                     try
                     {
-                        AsparagusBehaviour.ClearInstanceIfMatches(hostToDestroy);
+                        NX10Behaviour.ClearInstanceIfMatches(hostToDestroy);
                         UnityEngine.Object.Destroy(hostToDestroy.gameObject);
                     }
                     catch
@@ -799,7 +799,7 @@ namespace Asparagus.Sdk
 
         private static long ReadActiveSteadyTimeUs()
         {
-            AsparagusRuntime rt = GetRuntimeOrNull();
+            NX10Runtime rt = GetRuntimeOrNull();
             if (rt != null)
             {
                 return rt.CurrentSteadyTimeUs;
@@ -811,7 +811,7 @@ namespace Asparagus.Sdk
                 : 0L;
         }
 
-        private static AsparagusRuntime GetRuntimeOrNull()
+        private static NX10Runtime GetRuntimeOrNull()
         {
             lock (Sync)
             {
@@ -819,7 +819,7 @@ namespace Asparagus.Sdk
             }
         }
 
-        private static AsparagusConfiguration ResolveActiveConfigurationLocked()
+        private static NX10Configuration ResolveActiveConfigurationLocked()
         {
             if (_configuredOverride != null)
             {
@@ -827,23 +827,23 @@ namespace Asparagus.Sdk
             }
 
 #if UNITY_5_3_OR_NEWER
-            AsparagusConfig asset = AsparagusConfig.LoadFromResources();
+            NX10Config asset = NX10Config.LoadFromResources();
             if (asset != null)
             {
                 return asset.ToConfiguration();
             }
 #endif
 
-            return new AsparagusConfiguration();
+            return new NX10Configuration();
         }
 
-        private static AsparagusRuntime EnsureRuntime()
+        private static NX10Runtime EnsureRuntime()
         {
             lock (Sync)
             {
                 if (_runtime == null || _runtime.IsShutdown)
                 {
-                    _runtime = new AsparagusRuntime(new AsparagusRuntimeOptions
+                    _runtime = new NX10Runtime(new NX10RuntimeOptions
                     {
                         SdkVersion = SdkVersion,
                         Configuration = ResolveActiveConfigurationLocked()
@@ -853,7 +853,7 @@ namespace Asparagus.Sdk
 #if UNITY_5_3_OR_NEWER
                 if (_behaviour == null)
                 {
-                    _behaviour = AsparagusBehaviour.EnsureCreated(_runtime);
+                    _behaviour = NX10Behaviour.EnsureCreated(_runtime);
                 }
 #endif
                 return _runtime;

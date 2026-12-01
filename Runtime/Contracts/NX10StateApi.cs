@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Contracts
+namespace NX10.Contracts
 {
     /// <summary>
     /// Target sink for setting, patching, removing, and clearing game state attributes.
@@ -17,14 +17,14 @@ namespace Asparagus.Sdk.Contracts
     }
 }
 
-namespace Asparagus.Sdk
+namespace NX10
 {
     /// <summary>
     /// Reusable, chainable batch builder covering all 28 <see cref="StandardAttributes"/> plus custom keys.
-    /// Used by <see cref="AsparagusStateApi.Batch"/> and <c>AsparagusSDK.SetAttributes(b =&gt; ...)</c>
+    /// Used by <see cref="NX10StateApi.Batch"/> and <c>NX10SDK.SetAttributes(b =&gt; ...)</c>
     /// to emit a single batched <c>StateRecord</c> patch with zero steady-state dictionary allocations.
     /// </summary>
-    public sealed class AsparagusAttributesBatchBuilder
+    public sealed class NX10AttributesBatchBuilder
     {
         internal readonly Dictionary<string, Value> Attributes = new Dictionary<string, Value>(16, StringComparer.Ordinal);
 
@@ -38,7 +38,7 @@ namespace Asparagus.Sdk
             Attributes.Clear();
         }
 
-        public AsparagusAttributesBatchBuilder SetGameLevel(string level)
+        public NX10AttributesBatchBuilder SetGameLevel(string level)
         {
             if (level != null)
             {
@@ -47,13 +47,13 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetGameLevel(int level)
+        public NX10AttributesBatchBuilder SetGameLevel(int level)
         {
             Attributes[StandardAttributes.GameLevel] = Value.FromText(level.ToString(CultureInfo.InvariantCulture));
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetTutorialStep(string step)
+        public NX10AttributesBatchBuilder SetTutorialStep(string step)
         {
             if (step != null)
             {
@@ -62,25 +62,25 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetPlayerLevel(double level)
+        public NX10AttributesBatchBuilder SetPlayerLevel(double level)
         {
             Attributes[StandardAttributes.PlayerLevel] = Value.FromNumber(level);
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetPlayerXp(double xp)
+        public NX10AttributesBatchBuilder SetPlayerXp(double xp)
         {
             Attributes[StandardAttributes.PlayerXp] = Value.FromNumber(xp);
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetNextPlayerLevelXp(double nextXp)
+        public NX10AttributesBatchBuilder SetNextPlayerLevelXp(double nextXp)
         {
             Attributes[StandardAttributes.NextPlayerLevelXp] = Value.FromNumber(nextXp);
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetPlayerHealth(double current, double? max = null)
+        public NX10AttributesBatchBuilder SetPlayerHealth(double current, double? max = null)
         {
             Attributes[StandardAttributes.PlayerHealth] = Value.FromNumber(current);
             if (max.HasValue)
@@ -90,7 +90,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetPlayerStamina(double current, double? max = null)
+        public NX10AttributesBatchBuilder SetPlayerStamina(double current, double? max = null)
         {
             Attributes[StandardAttributes.PlayerStamina] = Value.FromNumber(current);
             if (max.HasValue)
@@ -100,7 +100,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetEquippedWeapon(string weapon)
+        public NX10AttributesBatchBuilder SetEquippedWeapon(string weapon)
         {
             if (weapon != null)
             {
@@ -109,7 +109,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetEquippedShield(string shield)
+        public NX10AttributesBatchBuilder SetEquippedShield(string shield)
         {
             if (shield != null)
             {
@@ -118,7 +118,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetEquippedArmour(string armour)
+        public NX10AttributesBatchBuilder SetEquippedArmour(string armour)
         {
             if (armour != null)
             {
@@ -127,7 +127,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetView(AsparagusView view)
+        public NX10AttributesBatchBuilder SetView(NX10View view)
         {
             if (view.IsValid)
             {
@@ -136,7 +136,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetLocation(string location)
+        public NX10AttributesBatchBuilder SetLocation(string location)
         {
             if (location != null)
             {
@@ -145,7 +145,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetGraphicsQuality(string quality)
+        public NX10AttributesBatchBuilder SetGraphicsQuality(string quality)
         {
             if (quality != null)
             {
@@ -154,7 +154,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetMusic(string music)
+        public NX10AttributesBatchBuilder SetMusic(string music)
         {
             if (music != null)
             {
@@ -163,49 +163,49 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetMusicEnabled(bool enabled)
+        public NX10AttributesBatchBuilder SetMusicEnabled(bool enabled)
         {
             Attributes[StandardAttributes.SettingMusic] = Value.FromText(enabled ? "on" : "off");
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetBannerAdVisible(bool visible)
+        public NX10AttributesBatchBuilder SetBannerAdVisible(bool visible)
         {
             Attributes[StandardAttributes.BannerAdVisible] = Value.FromFlag(visible);
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetInterstitialAdRateSeconds(double seconds)
+        public NX10AttributesBatchBuilder SetInterstitialAdRateSeconds(double seconds)
         {
             Attributes[StandardAttributes.InterstitialAdRateSeconds] = Value.FromNumber(seconds);
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetNoAds(bool noAds)
+        public NX10AttributesBatchBuilder SetNoAds(bool noAds)
         {
             Attributes[StandardAttributes.NoAds] = Value.FromFlag(noAds);
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetInTutorial(bool inTutorial)
+        public NX10AttributesBatchBuilder SetInTutorial(bool inTutorial)
         {
             Attributes[StandardAttributes.InTutorial] = Value.FromFlag(inTutorial);
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetWagerAmount(double amount)
+        public NX10AttributesBatchBuilder SetWagerAmount(double amount)
         {
             Attributes[StandardAttributes.WagerAmount] = Value.FromNumber(amount);
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetPotSize(double size)
+        public NX10AttributesBatchBuilder SetPotSize(double size)
         {
             Attributes[StandardAttributes.PotSize] = Value.FromNumber(size);
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetGamblingGameStage(string stage)
+        public NX10AttributesBatchBuilder SetGamblingGameStage(string stage)
         {
             if (stage != null)
             {
@@ -214,19 +214,19 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetTotalActiveSaveSlots(int totalSlots)
+        public NX10AttributesBatchBuilder SetTotalActiveSaveSlots(int totalSlots)
         {
             Attributes[StandardAttributes.TotalActiveSaveSlots] = Value.FromNumber(totalSlots);
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetCurrentSaveSlot(int currentSlot)
+        public NX10AttributesBatchBuilder SetCurrentSaveSlot(int currentSlot)
         {
             Attributes[StandardAttributes.CurrentSaveSlot] = Value.FromNumber(currentSlot);
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetCurrentSaveSlot(string currentSlot)
+        public NX10AttributesBatchBuilder SetCurrentSaveSlot(string currentSlot)
         {
             if (!string.IsNullOrEmpty(currentSlot))
             {
@@ -235,14 +235,14 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetSaveSlots(int currentSlot, int totalSlots)
+        public NX10AttributesBatchBuilder SetSaveSlots(int currentSlot, int totalSlots)
         {
             Attributes[StandardAttributes.CurrentSaveSlot] = Value.FromNumber(currentSlot);
             Attributes[StandardAttributes.TotalActiveSaveSlots] = Value.FromNumber(totalSlots);
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetSaveSlots(string currentSlot, int totalSlots)
+        public NX10AttributesBatchBuilder SetSaveSlots(string currentSlot, int totalSlots)
         {
             if (!string.IsNullOrEmpty(currentSlot))
             {
@@ -252,7 +252,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetBalance(string currency, double amount)
+        public NX10AttributesBatchBuilder SetBalance(string currency, double amount)
         {
             if (!string.IsNullOrWhiteSpace(currency))
             {
@@ -261,7 +261,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetUpgrade(string upgrade, double level)
+        public NX10AttributesBatchBuilder SetUpgrade(string upgrade, double level)
         {
             if (!string.IsNullOrWhiteSpace(upgrade))
             {
@@ -270,7 +270,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetTemporaryModifier(string modifier, string value)
+        public NX10AttributesBatchBuilder SetTemporaryModifier(string modifier, string value)
         {
             if (!string.IsNullOrWhiteSpace(modifier) && value != null)
             {
@@ -279,7 +279,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetCustom(string key, Value value)
+        public NX10AttributesBatchBuilder SetCustom(string key, Value value)
         {
             if (!string.IsNullOrEmpty(key))
             {
@@ -288,7 +288,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetCustom(string key, string value)
+        public NX10AttributesBatchBuilder SetCustom(string key, string value)
         {
             if (!string.IsNullOrEmpty(key) && value != null)
             {
@@ -297,7 +297,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetCustom(string key, double value)
+        public NX10AttributesBatchBuilder SetCustom(string key, double value)
         {
             if (!string.IsNullOrEmpty(key))
             {
@@ -306,7 +306,7 @@ namespace Asparagus.Sdk
             return this;
         }
 
-        public AsparagusAttributesBatchBuilder SetCustom(string key, bool value)
+        public NX10AttributesBatchBuilder SetCustom(string key, bool value)
         {
             if (!string.IsNullOrEmpty(key))
             {
@@ -320,19 +320,19 @@ namespace Asparagus.Sdk
     /// Strongly-typed game state facade exposing single-attribute helpers for all 28
     /// <see cref="StandardAttributes"/> plus zero-allocation <see cref="Batch"/> patches.
     /// </summary>
-    public sealed class AsparagusStateApi
+    public sealed class NX10StateApi
     {
         private readonly IStateSink _sink;
         private readonly object _batchLock = new object();
-        private readonly AsparagusAttributesBatchBuilder _reusableBuilder = new AsparagusAttributesBatchBuilder();
+        private readonly NX10AttributesBatchBuilder _reusableBuilder = new NX10AttributesBatchBuilder();
         private bool _batchInUse;
 
-        public AsparagusStateApi(IStateSink sink)
+        public NX10StateApi(IStateSink sink)
         {
             _sink = sink;
         }
 
-        public void Batch(Action<AsparagusAttributesBatchBuilder> configure)
+        public void Batch(Action<NX10AttributesBatchBuilder> configure)
         {
             if (_sink == null || configure == null)
             {
@@ -342,7 +342,7 @@ namespace Asparagus.Sdk
             try
             {
                 bool acquiredReusable = false;
-                AsparagusAttributesBatchBuilder builder;
+                NX10AttributesBatchBuilder builder;
                 lock (_batchLock)
                 {
                     if (!_batchInUse)
@@ -353,7 +353,7 @@ namespace Asparagus.Sdk
                     }
                     else
                     {
-                        builder = new AsparagusAttributesBatchBuilder();
+                        builder = new NX10AttributesBatchBuilder();
                     }
                 }
 
@@ -452,7 +452,7 @@ namespace Asparagus.Sdk
             if (armour != null) SafeSet(StandardAttributes.EquippedArmour, Value.FromText(armour));
         }
 
-        public void SetView(AsparagusView view)
+        public void SetView(NX10View view)
         {
             if (view.IsValid) SafeSet(StandardAttributes.View, Value.FromText(view.Value));
         }

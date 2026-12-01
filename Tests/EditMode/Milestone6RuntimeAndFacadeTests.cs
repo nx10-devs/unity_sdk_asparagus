@@ -2,16 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
-using Asparagus.Sdk;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Capture;
-using Asparagus.Sdk.Internal.Encoding;
-using Asparagus.Sdk.Internal.Network;
-using Asparagus.Sdk.Internal.Runtime;
-using Asparagus.Sdk.Internal.Time;
+using NX10;
+using NX10.Contracts;
+using NX10.Internal.Capture;
+using NX10.Internal.Encoding;
+using NX10.Internal.Network;
+using NX10.Internal.Runtime;
+using NX10.Internal.Time;
 using NUnit.Framework;
 
-namespace Asparagus.Sdk.Tests
+namespace NX10.Tests
 {
     [TestFixture]
     public sealed class Milestone6RuntimeAndFacadeTests
@@ -21,15 +21,15 @@ namespace Asparagus.Sdk.Tests
         [SetUp]
         public void SetUp()
         {
-            _tempDir = Path.Combine(Path.GetTempPath(), "asparagus_m6_test_" + Guid.NewGuid().ToString("N"));
+            _tempDir = Path.Combine(Path.GetTempPath(), "nx10_m6_test_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tempDir);
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
         }
 
         [TearDown]
         public void TearDown()
         {
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
             try
             {
                 if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))
@@ -269,14 +269,14 @@ namespace Asparagus.Sdk.Tests
             public void Dispose() { }
         }
 
-        private AsparagusRuntime CreateRuntime(
+        private NX10Runtime CreateRuntime(
             FakeClock clock,
             MockHttpTransport http,
             FakeMotionSource motion,
             FakeTouchSource touch,
             FakeSystemStateProvider sysState = null)
         {
-            return new AsparagusRuntime(new AsparagusRuntimeOptions
+            return new NX10Runtime(new NX10RuntimeOptions
             {
                 SdkVersion = new SdkVersion(1, 0, 0),
                 StorageBaseDirectory = _tempDir,
@@ -305,7 +305,7 @@ namespace Asparagus.Sdk.Tests
                     ""token"": """ + token + @""",
                     ""token_expires_utc_ms"": """ + (serverUtcMs + 86400000L) + @""",
                     ""server_utc_ms"": """ + serverUtcMs + @""",
-                    ""batch_endpoint"": ""https://intake.stage/asparagus/v1/batches"",
+                    ""batch_endpoint"": ""https://intake.stage/nx10/v1/batches"",
                     ""access_request_endpoint"": ""https://cp.stage/access"",
                     ""forget_request_endpoint"": ""https://cp.stage/forget"",
                     ""settings"": {
@@ -332,7 +332,7 @@ namespace Asparagus.Sdk.Tests
             FakeTouchSource touch = new FakeTouchSource();
             FakeSystemStateProvider sysState = new FakeSystemStateProvider { Brightness = 0.80, Locked = false };
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, motion, touch, sysState))
+            using (NX10Runtime rt = CreateRuntime(clock, http, motion, touch, sysState))
             {
                 // Before 200 Session Start: sensors MUST remain OFF and events/state MUST be ignored!
                 Assert.IsFalse(motion.IsRunning);
@@ -366,7 +366,7 @@ namespace Asparagus.Sdk.Tests
                 touch.QueueSample(new RawTouchSample(1u, TouchPhaseKind.Ended, 250000L, 150f, 250f, 30f, 30f, 0.5f, true));
 
                 rt.Tick();
-                AsparagusStatusSnapshot midSnap = rt.GetStatusSnapshot();
+                NX10StatusSnapshot midSnap = rt.GetStatusSnapshot();
                 Assert.IsTrue(midSnap.IsCollecting);
                 Assert.AreEqual(1, midSnap.WindowEvents);
                 Assert.AreEqual(1, midSnap.WindowBoundedMotionSamples);
@@ -383,7 +383,7 @@ namespace Asparagus.Sdk.Tests
 
                 Assert.AreEqual(2, http.Calls.Count, "Closed batch must upload to BatchEndpoint");
                 RecordedHttpCall upload = http.Calls[1];
-                Assert.AreEqual("https://intake.stage/asparagus/v1/batches", upload.Spec.Url);
+                Assert.AreEqual("https://intake.stage/nx10/v1/batches", upload.Spec.Url);
                 Assert.AreEqual("tok-e2e-1", upload.Spec.BearerToken);
                 Assert.AreEqual("gzip", upload.Spec.ContentEncoding);
                 Assert.AreEqual(0x1f, upload.BodyCopy[0]);
@@ -431,7 +431,7 @@ namespace Asparagus.Sdk.Tests
             FakeMotionSource motion = new FakeMotionSource();
             FakeTouchSource touch = new FakeTouchSource();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, motion, touch))
+            using (NX10Runtime rt = CreateRuntime(clock, http, motion, touch))
             {
                 http.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-tel", "tok-tel", clock.WallUtcMs));
                 rt.StartSession("https://cp.stage", "key");
@@ -490,7 +490,7 @@ namespace Asparagus.Sdk.Tests
             FakeMotionSource motion = new FakeMotionSource();
             FakeTouchSource touch = new FakeTouchSource();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, motion, touch))
+            using (NX10Runtime rt = CreateRuntime(clock, http, motion, touch))
             {
                 http.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-1", "tok-1", clock.WallUtcMs, newSessionAfterS: 1800u));
                 rt.StartSession("https://cp.stage", "key");
@@ -574,26 +574,26 @@ namespace Asparagus.Sdk.Tests
         [Test]
         public void ObsoleteShims_AndFaultContainment_NeverThrowOrCallTurnip()
         {
-            // Calling every AsparagusSDK static method before initialization or with nulls must NEVER throw!
+            // Calling every NX10SDK static method before initialization or with nulls must NEVER throw!
             Assert.DoesNotThrow(() =>
             {
-                AsparagusSDK.StopSession();
-                AsparagusSDK.StartTelemetry();
-                AsparagusSDK.StopTelemetry();
-                AsparagusSDK.SetTouchPaused(true);
-                AsparagusSDK.SendEvent(null, null, null);
-                AsparagusSDK.SendOutcomeEvent(null, null, null, null);
-                AsparagusSDK.SendCoreEvent.LevelStarted(null);
-                AsparagusSDK.SetAttributes((IReadOnlyDictionary<string, Value>)null);
-                AsparagusSDK.SetAttributes((Action<AsparagusAttributesBatchBuilder>)null);
-                AsparagusSDK.SetAttribute(null, Value.FromText(null));
-                AsparagusSDK.RemoveAttribute(null);
-                AsparagusSDK.ClearAttributes();
-                AsparagusSDK.PersonalDataRequested(null, (ok, code) => { throw new Exception("bad user callback"); });
-                AsparagusSDK.PersonalDataDeletionRequested(null, null);
-                AsparagusSDK.ForceCloseCurrentWindow();
-                AsparagusSDK.TryExportCurrentBatch(null, out _, out _, out _);
-                AsparagusSDK.GetStatusSnapshot();
+                NX10SDK.StopSession();
+                NX10SDK.StartTelemetry();
+                NX10SDK.StopTelemetry();
+                NX10SDK.SetTouchPaused(true);
+                NX10SDK.SendEvent(null, null, null);
+                NX10SDK.SendOutcomeEvent(null, null, null, null);
+                NX10SDK.SendCoreEvent.LevelStarted(null);
+                NX10SDK.SetAttributes((IReadOnlyDictionary<string, Value>)null);
+                NX10SDK.SetAttributes((Action<NX10AttributesBatchBuilder>)null);
+                NX10SDK.SetAttribute(null, Value.FromText(null));
+                NX10SDK.RemoveAttribute(null);
+                NX10SDK.ClearAttributes();
+                NX10SDK.PersonalDataRequested(null, (ok, code) => { throw new Exception("bad user callback"); });
+                NX10SDK.PersonalDataDeletionRequested(null, null);
+                NX10SDK.ForceCloseCurrentWindow();
+                NX10SDK.TryExportCurrentBatch(null, out _, out _, out _);
+                NX10SDK.GetStatusSnapshot();
             });
 
             // Obsolete shims: RequestActivity / RequestAffect make 0 HTTP calls and return (false, ..., "not available")
@@ -602,12 +602,12 @@ namespace Asparagus.Sdk.Tests
             FakeMotionSource motion = new FakeMotionSource();
             FakeTouchSource touch = new FakeTouchSource();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, motion, touch))
+            using (NX10Runtime rt = CreateRuntime(clock, http, motion, touch))
             {
                 bool actOk = true;
                 string actMsg = null;
 #pragma warning disable CS0618
-                AsparagusSDK.RequestActivity((ok, msg) => { actOk = ok; actMsg = msg; });
+                NX10SDK.RequestActivity((ok, msg) => { actOk = ok; actMsg = msg; });
                 Assert.IsFalse(actOk);
                 Assert.AreEqual("not available", actMsg);
                 rt.RequestActivity((ok, msg) => { actOk = ok; actMsg = msg; });
@@ -617,7 +617,7 @@ namespace Asparagus.Sdk.Tests
                 bool affOk = true;
                 float affScore = 99f;
                 string affMsg = null;
-                AsparagusSDK.RequestAffect((ok, score, msg) => { affOk = ok; affScore = score; affMsg = msg; });
+                NX10SDK.RequestAffect((ok, score, msg) => { affOk = ok; affScore = score; affMsg = msg; });
                 Assert.IsFalse(affOk);
                 Assert.AreEqual(0f, affScore);
                 Assert.AreEqual("not available", affMsg);
@@ -635,12 +635,12 @@ namespace Asparagus.Sdk.Tests
                     IdDeployment = "dep-1",
                     IdSource = "src-1",
                     IdSession = "ses-shim",
-                    BatchEndpoint = "https://intake.stage/asparagus/v1/batches"
+                    BatchEndpoint = "https://intake.stage/nx10/v1/batches"
                 }));
 
                 Dictionary<string, Value> legacyData = new Dictionary<string, Value> { { "item", Value.FromText("sword") } };
                 rt.FireEvent("legacy_evt", legacyData, source: "menu");
-                AsparagusSDK.FireEvent(null, null, null);
+                NX10SDK.FireEvent(null, null, null);
 #pragma warning restore CS0618
 
                 Assert.AreEqual(0, http.Calls.Count, "FireEvent must not call any Turnip HTTP route");
@@ -659,7 +659,7 @@ namespace Asparagus.Sdk.Tests
                 http.ThrowOnStartPost = true;
                 Assert.DoesNotThrow(() => rt.StartSession("https://cp.stage", "key"));
                 Assert.DoesNotThrow(() => rt.Tick());
-                Assert.DoesNotThrow(() => AsparagusSDK.Shutdown());
+                Assert.DoesNotThrow(() => NX10SDK.Shutdown());
             }
         }
 
@@ -675,7 +675,7 @@ namespace Asparagus.Sdk.Tests
             FakeMotionSource motion = new FakeMotionSource();
             FakeTouchSource touch = new FakeTouchSource();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, motion, touch))
+            using (NX10Runtime rt = CreateRuntime(clock, http, motion, touch))
             {
                 Assert.IsTrue(rt.StartSessionWithStageOverride(new StageBootstrapConfig
                 {
@@ -684,7 +684,7 @@ namespace Asparagus.Sdk.Tests
                     IdDeployment = "dep-export",
                     IdSource = "src-export",
                     IdSession = "ses-export",
-                    BatchEndpoint = "https://intake.stage/asparagus/v1/batches"
+                    BatchEndpoint = "https://intake.stage/nx10/v1/batches"
                 }));
 
                 rt.SendCoreEvent.Purchase("gem_pack", 9.99, "USD", Outcomes.Converted, quantity: 1);
@@ -736,7 +736,7 @@ namespace Asparagus.Sdk.Tests
             FakeMotionSource motion = new FakeMotionSource();
             FakeTouchSource touch = new FakeTouchSource();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, motion, touch))
+            using (NX10Runtime rt = CreateRuntime(clock, http, motion, touch))
             {
                 http.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-pause-snap", "tok-snap", baseUtcMs, newSessionAfterS: 1800u));
                 rt.StartSession("https://cp.stage", "key");
@@ -871,7 +871,7 @@ namespace Asparagus.Sdk.Tests
             // --- Launch #1: 503 retry does NOT increment history; collects 20s across 2 batches ---
             FakeClock clock1 = new FakeClock { SteadyTimeUs = 0L, UnityTimeUs = 100000L, WallUtcMs = baseUtcMs };
             MockHttpTransport http1 = new MockHttpTransport();
-            using (AsparagusRuntime rt1 = CreateRuntime(clock1, http1, new FakeMotionSource(), new FakeTouchSource()))
+            using (NX10Runtime rt1 = CreateRuntime(clock1, http1, new FakeMotionSource(), new FakeTouchSource()))
             {
                 http1.EnqueueResponse(503L);
                 http1.EnqueueJson(200L, @"{
@@ -879,7 +879,7 @@ namespace Asparagus.Sdk.Tests
                     ""data"": {
                         ""id_org"": ""org-h"", ""id_deployment"": ""dep-h"", ""id_source"": ""src-h"", ""id_session"": ""ses-h1"",
                         ""token"": ""tok-h1"", ""token_expires_utc_ms"": """ + (baseUtcMs + 86400000L) + @""", ""server_utc_ms"": """ + baseUtcMs + @""",
-                        ""batch_endpoint"": ""https://intake.stage/asparagus/v1/batches"",
+                        ""batch_endpoint"": ""https://intake.stage/nx10/v1/batches"",
                         ""settings_label"": ""share-alpha"",
                         ""settings"": { ""batch_length_s"": 10, ""compress"": true }
                     }
@@ -902,7 +902,7 @@ namespace Asparagus.Sdk.Tests
                 string retryJson = System.Text.Encoding.UTF8.GetString(http1.Calls[1].BodyCopy);
                 StringAssert.DoesNotContain("\"history\"", retryJson, "Retry after 503 must keep history unchanged");
 
-                AsparagusStatusSnapshot snap1 = rt1.GetStatusSnapshot();
+                NX10StatusSnapshot snap1 = rt1.GetStatusSnapshot();
                 Assert.AreEqual("share-alpha", snap1.SettingsLabel);
                 Assert.AreEqual(0u, snap1.HistorySessionsBefore);
 
@@ -921,7 +921,7 @@ namespace Asparagus.Sdk.Tests
             // --- Launch #2: loads (1, 20, 20) from disk, collects 12s, StopSession->StartSession, then long pause -> non-collecting share ---
             FakeClock clock2 = new FakeClock { SteadyTimeUs = 0L, UnityTimeUs = 100000L, WallUtcMs = baseUtcMs + 60000L };
             MockHttpTransport http2 = new MockHttpTransport();
-            using (AsparagusRuntime rt2 = CreateRuntime(clock2, http2, new FakeMotionSource(), new FakeTouchSource()))
+            using (NX10Runtime rt2 = CreateRuntime(clock2, http2, new FakeMotionSource(), new FakeTouchSource()))
             {
                 http2.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-h2", "tok-h2", clock2.WallUtcMs, newSessionAfterS: 1800u));
                 Assert.IsTrue(rt2.StartSession("test-key-v7"));
@@ -973,7 +973,7 @@ namespace Asparagus.Sdk.Tests
 
                 string req4Json = System.Text.Encoding.UTF8.GetString(http2.Calls[http2.Calls.Count - 1].BodyCopy);
                 StringAssert.Contains("\"history\":{\"sessions_before\":3,\"collected_seconds_before\":\"62\",\"longest_session_seconds_before\":30}", req4Json);
-                AsparagusStatusSnapshot holdoutSnap = rt2.GetStatusSnapshot();
+                NX10StatusSnapshot holdoutSnap = rt2.GetStatusSnapshot();
                 Assert.IsFalse(holdoutSnap.IsCollecting);
                 Assert.AreEqual("holdout-zero", holdoutSnap.SettingsLabel);
                 Assert.AreEqual(3u, holdoutSnap.HistorySessionsBefore);
@@ -984,7 +984,7 @@ namespace Asparagus.Sdk.Tests
             // --- Launch #3 (real background worker thread!): verifies deferred StartSession loads (4, 62, 30) off main thread ---
             FakeClock clock3 = new FakeClock { SteadyTimeUs = 0L, UnityTimeUs = 100000L, WallUtcMs = baseUtcMs + 2000000L };
             MockHttpTransport http3 = new MockHttpTransport();
-            using (AsparagusRuntime rt3 = new AsparagusRuntime(new AsparagusRuntimeOptions
+            using (NX10Runtime rt3 = new NX10Runtime(new NX10RuntimeOptions
             {
                 SdkVersion = new SdkVersion(1, 1, 0),
                 StorageBaseDirectory = _tempDir,
@@ -1031,7 +1031,7 @@ namespace Asparagus.Sdk.Tests
             Directory.CreateDirectory(dir1);
             FakeClock clock1 = new FakeClock { SteadyTimeUs = 0L, UnityTimeUs = 100000L, WallUtcMs = baseUtcMs };
             MockHttpTransport http1 = new MockHttpTransport();
-            using (AsparagusRuntime rt1 = new AsparagusRuntime(new AsparagusRuntimeOptions
+            using (NX10Runtime rt1 = new NX10Runtime(new NX10RuntimeOptions
             {
                 SdkVersion = new SdkVersion(1, 1, 0),
                 StorageBaseDirectory = dir1,
@@ -1104,7 +1104,7 @@ namespace Asparagus.Sdk.Tests
             Directory.CreateDirectory(dir3);
             FakeClock clock3 = new FakeClock { SteadyTimeUs = 0L, UnityTimeUs = 100000L, WallUtcMs = baseUtcMs };
             MockHttpTransport http3 = new MockHttpTransport();
-            using (AsparagusRuntime rt3 = new AsparagusRuntime(new AsparagusRuntimeOptions
+            using (NX10Runtime rt3 = new NX10Runtime(new NX10RuntimeOptions
             {
                 SdkVersion = new SdkVersion(1, 1, 0),
                 StorageBaseDirectory = dir3,
@@ -1138,7 +1138,7 @@ namespace Asparagus.Sdk.Tests
             // Next launch on same dir3 must send 10s (NOT 130s!)
             FakeClock clock4 = new FakeClock { SteadyTimeUs = 0L, UnityTimeUs = 100000L, WallUtcMs = baseUtcMs + 200000L };
             MockHttpTransport http4 = new MockHttpTransport();
-            using (AsparagusRuntime rt4 = new AsparagusRuntime(new AsparagusRuntimeOptions
+            using (NX10Runtime rt4 = new NX10Runtime(new NX10RuntimeOptions
             {
                 SdkVersion = new SdkVersion(1, 1, 0),
                 StorageBaseDirectory = dir3,

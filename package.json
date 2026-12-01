@@ -1,16 +1,16 @@
 {
-  "name": "com.nx10.asparagus",
-  "version": "1.4.0",
-  "displayName": "Asparagus SDK",
-  "description": "High-frequency native motion, event-stream touch, 58 core events / 14 spans, state telemetry, and on-device .sentis ad propensity inference SDK for the Asparagus data stack (asparagus-contract-v9, Schema v3).",
+  "name": "com.nx10.unity-sdk",
+  "version": "2.0.0",
+  "displayName": "NX10 Unity SDK",
+  "description": "High-frequency native motion, event-stream touch, 58 core events / 14 spans, state telemetry, and on-device .sentis ad propensity inference SDK for the NX10 platform (Schema v3).",
   "unity": "2021.3",
   "keywords": [
-    "asparagus",
+    "nx10",
     "telemetry",
     "sensors",
     "analytics",
     "inference",
-    "nx10"
+    "unity-sdk"
   ],
   "author": {
     "name": "nx10",
@@ -23,7 +23,7 @@
   "samples": [
     {
       "displayName": "Stage Test & Diagnostics Harness",
-      "description": "AsparagusConfig-backed runtime UI panel for Staging/Production Control Plane testing, core events, on-device ad propensity evaluation, simulated desktop sensor bursts, and offline .binpb.gz export.",
+      "description": "NX10Config-backed runtime UI panel for Staging/Production Control Plane testing, core events, on-device ad propensity evaluation, simulated desktop sensor bursts, and offline .binpb.gz export.",
       "path": "Samples~/StageTestHarness"
     }
   ]

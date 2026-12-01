@@ -1,6 +1,6 @@
 using System;
 
-namespace Asparagus.Sdk.Internal.Network
+namespace NX10.Internal.Network
 {
     public readonly struct HttpRequestSpec
     {

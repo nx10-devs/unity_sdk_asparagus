@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 
-namespace Asparagus.Sdk.Contracts
+namespace NX10.Contracts
 {
     /// <summary>
     /// Target sink for sending generic and outcome game events.
@@ -39,7 +39,7 @@ namespace Asparagus.Sdk.Contracts
             _steadyTimeUsProvider = steadyTimeUsProvider;
         }
 
-        public AsparagusAdHandle StartBannerAd(string placement = null, string customId = null)
+        public NX10AdHandle StartBannerAd(string placement = null, string customId = null)
         {
             if (_sink == null) return default;
 
@@ -51,17 +51,17 @@ namespace Asparagus.Sdk.Contracts
                 uint token = IssueHandleToken();
 
                 AdStarted(
-                    type: AsparagusAdType.Banner.Value,
+                    type: NX10AdType.Banner.Value,
                     placement: placement,
                     adsInSet: null,
                     adNumber: null,
                     id: id);
 
-                return new AsparagusAdHandle(
+                return new NX10AdHandle(
                     this,
                     token,
                     id,
-                    AsparagusAdType.Banner,
+                    NX10AdType.Banner,
                     placement,
                     isBanner: true,
                     adsInSet: null,
@@ -73,8 +73,8 @@ namespace Asparagus.Sdk.Contracts
             }
         }
 
-        public AsparagusAdHandle StartAd(
-            AsparagusAdType type,
+        public NX10AdHandle StartAd(
+            NX10AdType type,
             string placement = null,
             int adsInSet = 1,
             int adNumber = 1,
@@ -84,7 +84,7 @@ namespace Asparagus.Sdk.Contracts
 
             try
             {
-                if (type == AsparagusAdType.Banner)
+                if (type == NX10AdType.Banner)
                 {
                     return StartBannerAd(placement, groupId);
                 }
@@ -103,7 +103,7 @@ namespace Asparagus.Sdk.Contracts
                     adNumber: sanitizedNum,
                     id: id);
 
-                return new AsparagusAdHandle(
+                return new NX10AdHandle(
                     this,
                     token,
                     id,
@@ -119,10 +119,10 @@ namespace Asparagus.Sdk.Contracts
             }
         }
 
-        public AsparagusOfferHandle ShowRewardedOffer(
-            AsparagusOfferType type,
+        public NX10OfferHandle ShowRewardedOffer(
+            NX10OfferType type,
             double amount,
-            AsparagusOfferTrigger trigger,
+            NX10OfferTrigger trigger,
             string customId = null)
         {
             if (_sink == null || !type.IsValid || !trigger.IsValid) return default;
@@ -136,7 +136,7 @@ namespace Asparagus.Sdk.Contracts
 
                 RewardedOfferShown(id, type.Value, amount, trigger.Value);
 
-                return new AsparagusOfferHandle(
+                return new NX10OfferHandle(
                     this,
                     token,
                     id,
@@ -150,7 +150,7 @@ namespace Asparagus.Sdk.Contracts
             }
         }
 
-        public AsparagusLevelHandle StartLevel(
+        public NX10LevelHandle StartLevel(
             string level,
             int? attemptNumber = null,
             double? difficulty = null)
@@ -164,7 +164,7 @@ namespace Asparagus.Sdk.Contracts
 
                 LevelStarted(level, attemptNumber, difficulty);
 
-                return new AsparagusLevelHandle(
+                return new NX10LevelHandle(
                     this,
                     token,
                     startSteadyUs,

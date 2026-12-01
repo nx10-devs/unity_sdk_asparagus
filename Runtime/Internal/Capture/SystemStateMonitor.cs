@@ -1,6 +1,6 @@
-using Asparagus.Sdk.Internal.Tracking;
+using NX10.Internal.Tracking;
 
-namespace Asparagus.Sdk.Internal.Capture
+namespace NX10.Internal.Capture
 {
     /// <summary>
     /// Low-cadence (4 Hz max) system-state monitor that polls <see cref="ISystemStateProvider"/>

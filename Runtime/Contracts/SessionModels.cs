@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Asparagus.Sdk.Contracts
+namespace NX10.Contracts
 {
     public sealed class DeviceProperties
     {

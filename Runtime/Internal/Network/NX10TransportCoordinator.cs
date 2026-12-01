@@ -1,12 +1,12 @@
 using System;
 using System.Text;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Encoding;
-using Asparagus.Sdk.Internal.Pipeline;
-using Asparagus.Sdk.Internal.Time;
-using Asparagus.Sdk.Internal.Tracking;
+using NX10.Contracts;
+using NX10.Internal.Encoding;
+using NX10.Internal.Pipeline;
+using NX10.Internal.Time;
+using NX10.Internal.Tracking;
 
-namespace Asparagus.Sdk.Internal.Network
+namespace NX10.Internal.Network
 {
     public enum TransportState : byte
     {
@@ -24,14 +24,14 @@ namespace Asparagus.Sdk.Internal.Network
     /// FIFO batch uploads, 2xx/401/408/429/5xx/4xx status matrix handling with jittered exponential
     /// backoff, and compliance access/forget POST requests.
     /// </summary>
-    public sealed class AsparagusTransportCoordinator
+    public sealed class NX10TransportCoordinator
     {
-        public const string DefaultControlPlaneBaseUrl = AsparagusEndpoints.StagingControlPlaneBaseUrl;
+        public const string DefaultControlPlaneBaseUrl = NX10Endpoints.StagingControlPlaneBaseUrl;
         private const string ContentTypeJson = "application/json";
         private const string ContentTypeProtobuf = "application/x-protobuf";
 
         private readonly IHttpTransport _httpTransport;
-        private readonly AsparagusWorker _worker;
+        private readonly NX10Worker _worker;
         private readonly SessionClock _sessionClock;
         private readonly IClockSource _clockSource;
         private readonly RetryBackoffPolicy _retryPolicy;
@@ -62,7 +62,7 @@ namespace Asparagus.Sdk.Internal.Network
         private string _lastStatusDetail = string.Empty;
         private Action<SessionStartResult> _pendingStartCallback;
         private uint _pendingStartCallbackGeneration;
-        private AsparagusEnvironment _pendingStartCallbackEnv;
+        private NX10Environment _pendingStartCallbackEnv;
 
         public Func<CollectionHistory> HistoryProvider;
         public Action OnBeforeSessionActivated;
@@ -70,9 +70,9 @@ namespace Asparagus.Sdk.Internal.Network
         public Action<long, string> OnSessionStartRefused;
         public Action OnStageTokenRejected;
 
-        public AsparagusTransportCoordinator(
+        public NX10TransportCoordinator(
             IHttpTransport httpTransport,
-            AsparagusWorker worker,
+            NX10Worker worker,
             SessionClock sessionClock,
             IClockSource clockSource,
             RetryBackoffPolicy retryPolicy = null,
@@ -186,12 +186,12 @@ namespace Asparagus.Sdk.Internal.Network
                 _lastStatusDetail = string.Empty;
                 _pendingStartCallback = onCompleted;
                 _pendingStartCallbackGeneration = _sessionGeneration;
-                _pendingStartCallbackEnv = AsparagusEndpoints.ClassifyEnvironment(_controlPlaneBaseUrl);
+                _pendingStartCallbackEnv = NX10Endpoints.ClassifyEnvironment(_controlPlaneBaseUrl);
                 _worker.SetCanAcceptImmediateUpload(false);
 
                 if (!_worker.IsStartupLoadComplete)
                 {
-                    // Defer SessionStart POST until background worker completes loading asparagus_history.dat.
+                    // Defer SessionStart POST until background worker completes loading nx10_history.dat.
                     _pendingDeferredSessionStart = true;
                     _state = TransportState.StartingSession;
                     return true;
@@ -524,7 +524,7 @@ namespace Asparagus.Sdk.Internal.Network
             }
 
             byte[] body = System.Text.Encoding.UTF8.GetBytes(json);
-            string url = _controlPlaneBaseUrl + AsparagusEndpoints.SessionStartPath;
+            string url = _controlPlaneBaseUrl + NX10Endpoints.SessionStartPath;
             HttpRequestSpec spec = new HttpRequestSpec(url, null, ContentTypeJson, null, body, body.Length);
 
             uint requestGeneration = _sessionGeneration;

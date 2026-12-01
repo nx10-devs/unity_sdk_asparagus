@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Capture
+namespace NX10.Internal.Capture
 {
     /// <summary>
     /// Aggregates active and completed touch contacts within a batch window, manages cross-window

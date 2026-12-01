@@ -1,8 +1,8 @@
-namespace Asparagus.Sdk
+namespace NX10
 {
     /// <summary>
     /// Outcome delivered to optional <c>Action&lt;SessionStartResult&gt;</c> callbacks on
-    /// <c>AsparagusSDK.StartSession</c> / <c>StartSessionFromConfig</c>.
+    /// <c>NX10SDK.StartSession</c> / <c>StartSessionFromConfig</c>.
     /// </summary>
     public readonly struct SessionStartResult
     {
@@ -11,7 +11,7 @@ namespace Asparagus.Sdk
         public readonly long StatusCode;
         public readonly string SessionId;
         public readonly string SettingsLabel;
-        public readonly AsparagusEnvironment Environment;
+        public readonly NX10Environment Environment;
         public readonly string Message;
 
         public SessionStartResult(
@@ -20,7 +20,7 @@ namespace Asparagus.Sdk
             long statusCode,
             string sessionId,
             string settingsLabel,
-            AsparagusEnvironment environment,
+            NX10Environment environment,
             string message)
         {
             Succeeded = succeeded;

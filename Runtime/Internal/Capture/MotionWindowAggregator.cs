@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Capture
+namespace NX10.Internal.Capture
 {
     /// <summary>
     /// Coordinates per-sensor <see cref="SensorBlockBuilder"/> instances for Accelerometer,

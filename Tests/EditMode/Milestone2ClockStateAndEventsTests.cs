@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Encoding;
-using Asparagus.Sdk.Internal.Time;
-using Asparagus.Sdk.Internal.Tracking;
+using NX10.Contracts;
+using NX10.Internal.Encoding;
+using NX10.Internal.Time;
+using NX10.Internal.Tracking;
 using NUnit.Framework;
 
-namespace Asparagus.Sdk.Tests
+namespace NX10.Tests
 {
     [TestFixture]
     public sealed class Milestone2ClockStateAndEventsTests

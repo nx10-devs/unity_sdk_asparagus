@@ -3,18 +3,18 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using Asparagus.Sdk;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Capture;
-using Asparagus.Sdk.Internal.Encoding;
-using Asparagus.Sdk.Internal.Inference;
-using Asparagus.Sdk.Internal.Network;
-using Asparagus.Sdk.Internal.Runtime;
-using Asparagus.Sdk.Internal.Storage;
-using Asparagus.Sdk.Internal.Time;
+using NX10;
+using NX10.Contracts;
+using NX10.Internal.Capture;
+using NX10.Internal.Encoding;
+using NX10.Internal.Inference;
+using NX10.Internal.Network;
+using NX10.Internal.Runtime;
+using NX10.Internal.Storage;
+using NX10.Internal.Time;
 using NUnit.Framework;
 
-namespace Asparagus.Sdk.Tests
+namespace NX10.Tests
 {
     [TestFixture]
     public sealed class Milestone17AdPropensityAndEndpointsTests
@@ -24,15 +24,15 @@ namespace Asparagus.Sdk.Tests
         [SetUp]
         public void SetUp()
         {
-            _tempDir = Path.Combine(Path.GetTempPath(), "asparagus_m17_test_" + Guid.NewGuid().ToString("N"));
+            _tempDir = Path.Combine(Path.GetTempPath(), "nx10_m17_test_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tempDir);
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
         }
 
         [TearDown]
         public void TearDown()
         {
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
             try
             {
                 if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))
@@ -117,7 +117,7 @@ namespace Asparagus.Sdk.Tests
             MockHttpTransport http = new MockHttpTransport();
             FakeModelRunner runner = new FakeModelRunner();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, runner, autoLoad: false))
+            using (NX10Runtime rt = CreateRuntime(clock, http, runner, autoLoad: false))
             {
                 http.EnqueueJson(200L, jsonWithEndpoints);
                 http.EnqueueResponse(200L, new byte[] { 1, 2, 3 }); // advance model GET
@@ -304,7 +304,7 @@ namespace Asparagus.Sdk.Tests
             FakeClock clock1 = new FakeClock();
             MockHttpTransport http1 = new MockHttpTransport();
             FakeModelRunner runner1 = new FakeModelRunner();
-            AsparagusRuntime rt1 = CreateRuntime(clock1, http1, runner1, autoLoad: true, storageDir: storageDir);
+            NX10Runtime rt1 = CreateRuntime(clock1, http1, runner1, autoLoad: true, storageDir: storageDir);
 
             http1.EnqueueJson(200L, MakeSessionJson("ses-stage-1", clock1.WallUtcMs, batchLengthS: 60u, inferenceAdPropensity: false));
             rt1.StartSession("https://control-plane.affectstack-stage.com", "key-stage");
@@ -336,14 +336,14 @@ namespace Asparagus.Sdk.Tests
             Assert.IsFalse(live.HasMedianActiveSeconds);
 
             // Simulate OS kill: DO NOT call StopSession() or Shutdown() on rt1!
-            // Launch 2: Fresh AsparagusRuntime reads asparagus_model_features_stage.dat on startup load
+            // Launch 2: Fresh NX10Runtime reads nx10_model_features_stage.dat on startup load
             // and automatically folds the killed session (120s, 4 game events -> 120.0s, 2.0 ev/min).
             FakeClock clock2 = new FakeClock();
             MockHttpTransport http2 = new MockHttpTransport();
             FakeModelRunner runner2 = new FakeModelRunner();
-            using (AsparagusRuntime rt2 = CreateRuntime(clock2, http2, runner2, autoLoad: true, storageDir: storageDir))
+            using (NX10Runtime rt2 = CreateRuntime(clock2, http2, runner2, autoLoad: true, storageDir: storageDir))
             {
-                rt2.Configure(new AsparagusConfiguration { EnvironmentMode = AsparagusEnvironmentMode.Staging });
+                rt2.Configure(new NX10Configuration { EnvironmentMode = NX10EnvironmentMode.Staging });
                 AdPropensityFeatures recovered = rt2.GetAdPropensityFeatures();
                 Assert.AreEqual(1L, recovered.InterstitialAdCount);
                 Assert.AreEqual(0L, recovered.InterstitialQuitCount);
@@ -354,7 +354,7 @@ namespace Asparagus.Sdk.Tests
                 Assert.AreEqual(2.0, recovered.HistoricalMedianEventAddPerMinute, 1e-12, "Rule 19 SDK events must NOT inflate game-event count.");
 
                 // Production environment on same device storage is completely isolated!
-                rt2.Configure(new AsparagusConfiguration { EnvironmentMode = AsparagusEnvironmentMode.Production });
+                rt2.Configure(new NX10Configuration { EnvironmentMode = NX10EnvironmentMode.Production });
                 AdPropensityFeatures prodFeat = rt2.GetAdPropensityFeatures();
                 Assert.AreEqual(0L, prodFeat.InterstitialAdCount);
                 Assert.AreEqual(0L, prodFeat.InterstitialQuitCount);
@@ -396,7 +396,7 @@ namespace Asparagus.Sdk.Tests
             MockHttpTransport http = new MockHttpTransport();
             FakeModelRunner runner = new FakeModelRunner { FixedScore = 0.72 };
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, runner, autoLoad: true, storageDir: storageDir))
+            using (NX10Runtime rt = CreateRuntime(clock, http, runner, autoLoad: true, storageDir: storageDir))
             {
                 // A. Before any session starts -> NotPermitted, 0 GET calls
                 Assert.AreEqual(AdPropensityStatus.NotPermitted, rt.GetAdPropensity().Status);
@@ -465,7 +465,7 @@ namespace Asparagus.Sdk.Tests
             FakeClock clock2 = new FakeClock();
             MockHttpTransport http2 = new MockHttpTransport();
             FakeModelRunner runner2 = new FakeModelRunner { FixedScore = 0.81 };
-            using (AsparagusRuntime rt2 = CreateRuntime(clock2, http2, runner2, autoLoad: true, storageDir: storageDir))
+            using (NX10Runtime rt2 = CreateRuntime(clock2, http2, runner2, autoLoad: true, storageDir: storageDir))
             {
                 // Before session start in new app run -> NotPermitted even with cached file on disk!
                 Assert.AreEqual(AdPropensityStatus.NotPermitted, rt2.GetAdPropensity().Status);
@@ -499,7 +499,7 @@ namespace Asparagus.Sdk.Tests
                 Assert.AreEqual(0.35, url2Res.Score, 1e-12);
                 Assert.IsFalse(url2Res.IsAboveCutoff(0.5));
 
-                // Verify superseded url1 file was pruned from asparagus_models/
+                // Verify superseded url1 file was pruned from nx10_models/
                 AdPropensityModelCache cacheCheck = new AdPropensityModelCache(storageDir);
                 Assert.IsFalse(cacheCheck.TryLoadCachedModel(url1, out _), "Superseded url1 must be pruned from disk cache.");
                 Assert.IsTrue(cacheCheck.TryLoadCachedModel(url2, out byte[] persisted2));
@@ -511,14 +511,14 @@ namespace Asparagus.Sdk.Tests
         // Helpers
         // ====================================================================
 
-        private AsparagusRuntime CreateRuntime(
+        private NX10Runtime CreateRuntime(
             FakeClock clock,
             MockHttpTransport http,
             IAdPropensityModelRunner modelRunner,
             bool autoLoad,
             string storageDir = null)
         {
-            return new AsparagusRuntime(new AsparagusRuntimeOptions
+            return new NX10Runtime(new NX10RuntimeOptions
             {
                 SdkVersion = new SdkVersion(1, 3, 0),
                 StorageBaseDirectory = storageDir ?? _tempDir,

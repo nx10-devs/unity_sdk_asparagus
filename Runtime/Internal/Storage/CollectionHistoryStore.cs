@@ -1,21 +1,21 @@
 using System;
 using System.IO;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Storage
+namespace NX10.Internal.Storage
 {
     /// <summary>
     /// Fault-contained atomic persistence for environment-scoped on-device <see cref="CollectionHistory"/>
-    /// (<c>asparagus_history.dat</c> for Production and <c>asparagus_history_stage.dat</c> for Staging).
-    /// All <see cref="LoadFromDisk(AsparagusEnvironment)"/> and <see cref="SaveToDisk(AsparagusEnvironment, CollectionHistory)"/>
-    /// calls MUST execute strictly off Unity's main thread on <c>AsparagusWorker</c>.
+    /// (<c>nx10_history.dat</c> for Production and <c>nx10_history_stage.dat</c> for Staging).
+    /// All <see cref="LoadFromDisk(NX10Environment)"/> and <see cref="SaveToDisk(NX10Environment, CollectionHistory)"/>
+    /// calls MUST execute strictly off Unity's main thread on <c>NX10Worker</c>.
     /// </summary>
     public sealed class CollectionHistoryStore
     {
-        public const string FileName = "asparagus_history.dat";
-        public const string StagingFileName = "asparagus_history_stage.dat";
-        private const string TempFileName = "asparagus_history.dat.tmp";
-        private const string StagingTempFileName = "asparagus_history_stage.dat.tmp";
+        public const string FileName = "nx10_history.dat";
+        public const string StagingFileName = "nx10_history_stage.dat";
+        private const string TempFileName = "nx10_history.dat.tmp";
+        private const string StagingTempFileName = "nx10_history_stage.dat.tmp";
 
         private static readonly byte[] MagicBytes = { (byte)'A', (byte)'C', (byte)'H', (byte)'1' };
         private const byte FormatVersion = 1;
@@ -41,22 +41,22 @@ namespace Asparagus.Sdk.Internal.Storage
             get { return _productionFilePath; }
         }
 
-        public string GetFilePath(AsparagusEnvironment environment)
+        public string GetFilePath(NX10Environment environment)
         {
-            return environment == AsparagusEnvironment.Staging
+            return environment == NX10Environment.Staging
                 ? _stagingFilePath
                 : _productionFilePath;
         }
 
         public CollectionHistory LoadFromDisk()
         {
-            return LoadFromDisk(AsparagusEnvironment.Production);
+            return LoadFromDisk(NX10Environment.Production);
         }
 
-        public CollectionHistory LoadFromDisk(AsparagusEnvironment environment)
+        public CollectionHistory LoadFromDisk(NX10Environment environment)
         {
-            string filePath = environment == AsparagusEnvironment.Staging ? _stagingFilePath : _productionFilePath;
-            string tempPath = environment == AsparagusEnvironment.Staging ? _stagingTempPath : _productionTempPath;
+            string filePath = environment == NX10Environment.Staging ? _stagingFilePath : _productionFilePath;
+            string tempPath = environment == NX10Environment.Staging ? _stagingTempPath : _productionTempPath;
 
             try
             {
@@ -110,13 +110,13 @@ namespace Asparagus.Sdk.Internal.Storage
 
         public bool SaveToDisk(CollectionHistory snapshot)
         {
-            return SaveToDisk(AsparagusEnvironment.Production, snapshot);
+            return SaveToDisk(NX10Environment.Production, snapshot);
         }
 
-        public bool SaveToDisk(AsparagusEnvironment environment, CollectionHistory snapshot)
+        public bool SaveToDisk(NX10Environment environment, CollectionHistory snapshot)
         {
-            string filePath = environment == AsparagusEnvironment.Staging ? _stagingFilePath : _productionFilePath;
-            string tempPath = environment == AsparagusEnvironment.Staging ? _stagingTempPath : _productionTempPath;
+            string filePath = environment == NX10Environment.Staging ? _stagingFilePath : _productionFilePath;
+            string tempPath = environment == NX10Environment.Staging ? _stagingTempPath : _productionTempPath;
 
             try
             {

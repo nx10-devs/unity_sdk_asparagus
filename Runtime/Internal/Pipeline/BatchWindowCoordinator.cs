@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Capture;
-using Asparagus.Sdk.Internal.Encoding;
-using Asparagus.Sdk.Internal.Storage;
-using Asparagus.Sdk.Internal.Time;
-using Asparagus.Sdk.Internal.Tracking;
+using NX10.Contracts;
+using NX10.Internal.Capture;
+using NX10.Internal.Encoding;
+using NX10.Internal.Storage;
+using NX10.Internal.Time;
+using NX10.Internal.Tracking;
 
-namespace Asparagus.Sdk.Internal.Pipeline
+namespace NX10.Internal.Pipeline
 {
     public sealed class SessionIdentity
     {

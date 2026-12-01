@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Threading;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Encoding;
-using Asparagus.Sdk.Internal.Storage;
-using Asparagus.Sdk.Internal.Tracking;
+using NX10.Contracts;
+using NX10.Internal.Encoding;
+using NX10.Internal.Storage;
+using NX10.Internal.Tracking;
 
-namespace Asparagus.Sdk.Internal.Pipeline
+namespace NX10.Internal.Pipeline
 {
     public readonly struct PreparedUpload
     {
@@ -30,7 +30,7 @@ namespace Asparagus.Sdk.Internal.Pipeline
     /// file I/O off Unity's main thread. Supports <c>runSynchronouslyForTests = true</c> for
     /// deterministic EditMode unit testing.
     /// </summary>
-    public sealed class AsparagusWorker
+    public sealed class NX10Worker
     {
         private enum AckKind : byte
         {
@@ -141,7 +141,7 @@ namespace Asparagus.Sdk.Internal.Pipeline
         private readonly AutoResetEvent _wakeSignal;
         private readonly Thread _thread;
 
-        public AsparagusWorker(
+        public NX10Worker(
             DiskBatchQueue diskQueue,
             bool runSynchronouslyForTests = false,
             CollectionHistoryStore historyStore = null,
@@ -159,7 +159,7 @@ namespace Asparagus.Sdk.Internal.Pipeline
                 _wakeSignal = new AutoResetEvent(false);
                 _thread = new Thread(WorkerLoop)
                 {
-                    Name = "AsparagusWorker",
+                    Name = "NX10Worker",
                     IsBackground = true
                 };
                 _thread.Start();
@@ -189,37 +189,37 @@ namespace Asparagus.Sdk.Internal.Pipeline
 
         public CollectionHistory LoadedHistory
         {
-            get { return GetLoadedHistory(AsparagusEnvironment.Production); }
+            get { return GetLoadedHistory(NX10Environment.Production); }
         }
 
-        public CollectionHistory GetLoadedHistory(AsparagusEnvironment environment)
+        public CollectionHistory GetLoadedHistory(NX10Environment environment)
         {
             lock (_sync)
             {
-                return environment == AsparagusEnvironment.Staging
+                return environment == NX10Environment.Staging
                     ? _loadedStagingHistory
                     : _loadedProductionHistory;
             }
         }
 
-        public AdPropensityFeatureSnapshot GetLoadedModelFeatures(AsparagusEnvironment environment)
+        public AdPropensityFeatureSnapshot GetLoadedModelFeatures(NX10Environment environment)
         {
             lock (_sync)
             {
-                return environment == AsparagusEnvironment.Staging
+                return environment == NX10Environment.Staging
                     ? _loadedStagingFeatures.Clone()
                     : _loadedProductionFeatures.Clone();
             }
         }
 
-        public void EnqueueSaveModelFeatures(AsparagusEnvironment environment, AdPropensityFeatureSnapshot snapshot)
+        public void EnqueueSaveModelFeatures(NX10Environment environment, AdPropensityFeatureSnapshot snapshot)
         {
             if (_shutdownRequested || _featureStore == null || snapshot == null) return;
 
             AdPropensityFeatureSnapshot copy = snapshot.Clone();
             lock (_sync)
             {
-                if (environment == AsparagusEnvironment.Staging)
+                if (environment == NX10Environment.Staging)
                 {
                     _pendingStagingFeaturesToSave = copy;
                     _hasPendingStagingFeaturesSave = true;
@@ -362,16 +362,16 @@ namespace Asparagus.Sdk.Internal.Pipeline
 
         public void EnqueueSaveHistory(CollectionHistory historyForNextSession)
         {
-            EnqueueSaveHistory(AsparagusEnvironment.Production, historyForNextSession);
+            EnqueueSaveHistory(NX10Environment.Production, historyForNextSession);
         }
 
-        public void EnqueueSaveHistory(AsparagusEnvironment environment, CollectionHistory historyForNextSession)
+        public void EnqueueSaveHistory(NX10Environment environment, CollectionHistory historyForNextSession)
         {
             if (_shutdownRequested || _historyStore == null) return;
 
             lock (_sync)
             {
-                if (environment == AsparagusEnvironment.Staging)
+                if (environment == NX10Environment.Staging)
                 {
                     _pendingStagingHistoryToSave = historyForNextSession;
                     _hasPendingStagingHistorySave = true;
@@ -693,26 +693,26 @@ namespace Asparagus.Sdk.Internal.Pipeline
             {
                 _diskQueue.LoadFromDisk(loadJob.NowUtcMs, loadJob.ActiveOrg, loadJob.ActiveDeployment, loadJob.ActiveSource);
                 CollectionHistory loadedStaging = _historyStore != null
-                    ? _historyStore.LoadFromDisk(AsparagusEnvironment.Staging)
+                    ? _historyStore.LoadFromDisk(NX10Environment.Staging)
                     : default;
                 CollectionHistory loadedProduction = _historyStore != null
-                    ? _historyStore.LoadFromDisk(AsparagusEnvironment.Production)
+                    ? _historyStore.LoadFromDisk(NX10Environment.Production)
                     : default;
 
                 AdPropensityFeatureSnapshot loadedStagingFeat = null;
                 AdPropensityFeatureSnapshot loadedProductionFeat = null;
                 if (_featureStore != null)
                 {
-                    loadedStagingFeat = _featureStore.LoadFromDisk(AsparagusEnvironment.Staging, out bool recoveredStaging);
+                    loadedStagingFeat = _featureStore.LoadFromDisk(NX10Environment.Staging, out bool recoveredStaging);
                     if (recoveredStaging)
                     {
-                        _featureStore.SaveToDisk(AsparagusEnvironment.Staging, loadedStagingFeat);
+                        _featureStore.SaveToDisk(NX10Environment.Staging, loadedStagingFeat);
                     }
 
-                    loadedProductionFeat = _featureStore.LoadFromDisk(AsparagusEnvironment.Production, out bool recoveredProd);
+                    loadedProductionFeat = _featureStore.LoadFromDisk(NX10Environment.Production, out bool recoveredProd);
                     if (recoveredProd)
                     {
-                        _featureStore.SaveToDisk(AsparagusEnvironment.Production, loadedProductionFeat);
+                        _featureStore.SaveToDisk(NX10Environment.Production, loadedProductionFeat);
                     }
                 }
 
@@ -748,36 +748,36 @@ namespace Asparagus.Sdk.Internal.Pipeline
             }
 
             // 5. Coalesced per-environment CollectionHistory saves (at most one tiny atomic write per env per cycle)
-            if (TryClaimHistorySave(AsparagusEnvironment.Staging, out CollectionHistory stagingHistoryToSave))
+            if (TryClaimHistorySave(NX10Environment.Staging, out CollectionHistory stagingHistoryToSave))
             {
                 if (_historyStore != null)
                 {
-                    _historyStore.SaveToDisk(AsparagusEnvironment.Staging, stagingHistoryToSave);
+                    _historyStore.SaveToDisk(NX10Environment.Staging, stagingHistoryToSave);
                 }
             }
 
-            if (TryClaimHistorySave(AsparagusEnvironment.Production, out CollectionHistory productionHistoryToSave))
+            if (TryClaimHistorySave(NX10Environment.Production, out CollectionHistory productionHistoryToSave))
             {
                 if (_historyStore != null)
                 {
-                    _historyStore.SaveToDisk(AsparagusEnvironment.Production, productionHistoryToSave);
+                    _historyStore.SaveToDisk(NX10Environment.Production, productionHistoryToSave);
                 }
             }
 
             // 5b. Coalesced per-environment Decision 209 feature store saves
-            if (TryClaimFeaturesSave(AsparagusEnvironment.Staging, out AdPropensityFeatureSnapshot stagingFeaturesToSave))
+            if (TryClaimFeaturesSave(NX10Environment.Staging, out AdPropensityFeatureSnapshot stagingFeaturesToSave))
             {
                 if (_featureStore != null)
                 {
-                    _featureStore.SaveToDisk(AsparagusEnvironment.Staging, stagingFeaturesToSave);
+                    _featureStore.SaveToDisk(NX10Environment.Staging, stagingFeaturesToSave);
                 }
             }
 
-            if (TryClaimFeaturesSave(AsparagusEnvironment.Production, out AdPropensityFeatureSnapshot productionFeaturesToSave))
+            if (TryClaimFeaturesSave(NX10Environment.Production, out AdPropensityFeatureSnapshot productionFeaturesToSave))
             {
                 if (_featureStore != null)
                 {
-                    _featureStore.SaveToDisk(AsparagusEnvironment.Production, productionFeaturesToSave);
+                    _featureStore.SaveToDisk(NX10Environment.Production, productionFeaturesToSave);
                 }
             }
 
@@ -816,11 +816,11 @@ namespace Asparagus.Sdk.Internal.Pipeline
             }
         }
 
-        private bool TryClaimHistorySave(AsparagusEnvironment environment, out CollectionHistory snapshot)
+        private bool TryClaimHistorySave(NX10Environment environment, out CollectionHistory snapshot)
         {
             lock (_sync)
             {
-                if (environment == AsparagusEnvironment.Staging)
+                if (environment == NX10Environment.Staging)
                 {
                     if (!_hasPendingStagingHistorySave)
                     {
@@ -845,11 +845,11 @@ namespace Asparagus.Sdk.Internal.Pipeline
             }
         }
 
-        private bool TryClaimFeaturesSave(AsparagusEnvironment environment, out AdPropensityFeatureSnapshot snapshot)
+        private bool TryClaimFeaturesSave(NX10Environment environment, out AdPropensityFeatureSnapshot snapshot)
         {
             lock (_sync)
             {
-                if (environment == AsparagusEnvironment.Staging)
+                if (environment == NX10Environment.Staging)
                 {
                     if (!_hasPendingStagingFeaturesSave)
                     {

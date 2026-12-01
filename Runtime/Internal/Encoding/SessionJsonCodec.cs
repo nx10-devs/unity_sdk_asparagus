@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Encoding
+namespace NX10.Internal.Encoding
 {
     /// <summary>
     /// Pure-C#, zero-dependency Protobuf-JSON serializer for <see cref="SessionStartRequest"/> and

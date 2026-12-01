@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Time;
+using NX10.Contracts;
+using NX10.Internal.Time;
 
-namespace Asparagus.Sdk.Internal.Tracking
+namespace NX10.Internal.Tracking
 {
     /// <summary>
     /// Tracks game events, session span state (Rules 1-11 &amp; 14), frozen window-open

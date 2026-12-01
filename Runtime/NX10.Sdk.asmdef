@@ -1,6 +1,6 @@
 {
-    "name": "Asparagus.Sdk",
-    "rootNamespace": "Asparagus.Sdk",
+    "name": "NX10.Sdk",
+    "rootNamespace": "NX10",
     "references": [
         "GUID:75469ad4d38634e559750d17036d5f7c"
     ],

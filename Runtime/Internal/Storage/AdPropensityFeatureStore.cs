@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Storage
+namespace NX10.Internal.Storage
 {
     /// <summary>
     /// In-memory and serializable state for the Decision 209 five-feature ad propensity model store,
@@ -252,15 +252,15 @@ namespace Asparagus.Sdk.Internal.Storage
 
     /// <summary>
     /// Fault-contained atomic persistence for environment-scoped Decision 209 five-feature model state
-    /// (<c>asparagus_model_features.dat</c> for Production and <c>asparagus_model_features_stage.dat</c> for Staging).
-    /// All disk operations MUST execute strictly off Unity's main thread on <c>AsparagusWorker</c>.
+    /// (<c>nx10_model_features.dat</c> for Production and <c>nx10_model_features_stage.dat</c> for Staging).
+    /// All disk operations MUST execute strictly off Unity's main thread on <c>NX10Worker</c>.
     /// </summary>
     public sealed class AdPropensityFeatureStore
     {
-        public const string FileName = "asparagus_model_features.dat";
-        public const string StagingFileName = "asparagus_model_features_stage.dat";
-        private const string TempFileName = "asparagus_model_features.dat.tmp";
-        private const string StagingTempFileName = "asparagus_model_features_stage.dat.tmp";
+        public const string FileName = "nx10_model_features.dat";
+        public const string StagingFileName = "nx10_model_features_stage.dat";
+        private const string TempFileName = "nx10_model_features.dat.tmp";
+        private const string StagingTempFileName = "nx10_model_features_stage.dat.tmp";
 
         private static readonly byte[] MagicBytes = { (byte)'A', (byte)'M', (byte)'F', (byte)'1' };
         private const byte FormatVersion = 1;
@@ -280,14 +280,14 @@ namespace Asparagus.Sdk.Internal.Storage
             _stagingTempPath = Path.Combine(_baseDirectory, StagingTempFileName);
         }
 
-        public string GetFilePath(AsparagusEnvironment environment)
+        public string GetFilePath(NX10Environment environment)
         {
-            return environment == AsparagusEnvironment.Staging
+            return environment == NX10Environment.Staging
                 ? _stagingFilePath
                 : _productionFilePath;
         }
 
-        public AdPropensityFeatureSnapshot LoadFromDisk(AsparagusEnvironment environment)
+        public AdPropensityFeatureSnapshot LoadFromDisk(NX10Environment environment)
         {
             return LoadFromDisk(environment, out _);
         }
@@ -299,12 +299,12 @@ namespace Asparagus.Sdk.Internal.Storage
         /// <paramref name="recoveredUnfinishedSession"/> to <c>true</c>.
         /// </summary>
         public AdPropensityFeatureSnapshot LoadFromDisk(
-            AsparagusEnvironment environment,
+            NX10Environment environment,
             out bool recoveredUnfinishedSession)
         {
             recoveredUnfinishedSession = false;
-            string filePath = environment == AsparagusEnvironment.Staging ? _stagingFilePath : _productionFilePath;
-            string tempPath = environment == AsparagusEnvironment.Staging ? _stagingTempPath : _productionTempPath;
+            string filePath = environment == NX10Environment.Staging ? _stagingFilePath : _productionFilePath;
+            string tempPath = environment == NX10Environment.Staging ? _stagingTempPath : _productionTempPath;
 
             try
             {
@@ -399,15 +399,15 @@ namespace Asparagus.Sdk.Internal.Storage
             }
         }
 
-        public bool SaveToDisk(AsparagusEnvironment environment, AdPropensityFeatureSnapshot snapshot)
+        public bool SaveToDisk(NX10Environment environment, AdPropensityFeatureSnapshot snapshot)
         {
             if (snapshot == null)
             {
                 return false;
             }
 
-            string filePath = environment == AsparagusEnvironment.Staging ? _stagingFilePath : _productionFilePath;
-            string tempPath = environment == AsparagusEnvironment.Staging ? _stagingTempPath : _productionTempPath;
+            string filePath = environment == NX10Environment.Staging ? _stagingFilePath : _productionFilePath;
+            string tempPath = environment == NX10Environment.Staging ? _stagingTempPath : _productionTempPath;
 
             try
             {

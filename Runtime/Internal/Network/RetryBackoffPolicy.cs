@@ -1,7 +1,7 @@
 using System;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Network
+namespace NX10.Internal.Network
 {
     /// <summary>
     /// Exponential retry backoff shortened by up to 50% random jitter per <c>session.proto</c> lines 212-219

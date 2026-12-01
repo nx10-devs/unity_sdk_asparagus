@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Encoding
+namespace NX10.Internal.Encoding
 {
     /// <summary>
     /// Non-throwing Schema v3 Protobuf encoder and decoder for <see cref="Batch"/> and

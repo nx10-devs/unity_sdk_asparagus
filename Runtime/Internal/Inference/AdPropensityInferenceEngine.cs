@@ -3,9 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Inference
+namespace NX10.Internal.Inference
 {
     /// <summary>
     /// Pluggable on-device ad propensity model runner. Decouples model execution from Unity Sentis

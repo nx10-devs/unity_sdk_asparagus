@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Asparagus.Sdk.Contracts
+namespace NX10.Contracts
 {
     /// <summary>
     /// Contract constants and W8-26 intake/collector bounds for Schema Version 3.

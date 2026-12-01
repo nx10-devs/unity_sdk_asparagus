@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 
-namespace Asparagus.Sdk.Contracts
+namespace NX10.Contracts
 {
     public enum ValueKind : byte
     {
@@ -12,7 +12,7 @@ namespace Asparagus.Sdk.Contracts
     }
 
     /// <summary>
-    /// Unboxed tagged union representing <c>asparagus_contract.v1.Value</c>
+    /// Unboxed tagged union representing <c>nx10_contract.v1.Value</c>
     /// (<c>oneof kind { string text = 1; double number = 2; bool flag = 3; }</c>).
     /// </summary>
     public readonly struct Value : IEquatable<Value>

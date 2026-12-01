@@ -1,8 +1,8 @@
 #if ENABLE_LEGACY_INPUT_MANAGER
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 using UnityEngine;
 
-namespace Asparagus.Sdk.Internal.Capture
+namespace NX10.Internal.Capture
 {
     /// <summary>
     /// Legacy Input Manager polled motion capture source (<c>CAPTURE_SOURCE_UNITY_POLLED</c>)

@@ -1,6 +1,6 @@
 {
-    "name": "Asparagus.Sdk.Tests.EditMode",
-    "rootNamespace": "Asparagus.Sdk.Tests",
+    "name": "NX10.Sdk.Tests.EditMode",
+    "rootNamespace": "NX10.Tests",
     "references": [
         "GUID:48c140062cb74004b910e4db1ca6d62f",
         "GUID:75469ad4d38634e559750d17036d5f7c",

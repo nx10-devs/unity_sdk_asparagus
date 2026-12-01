@@ -1,24 +1,24 @@
 #if UNITY_5_3_OR_NEWER
 using System;
 using System.Collections.Generic;
-using Asparagus.Sdk;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Capture;
+using NX10;
+using NX10.Contracts;
+using NX10.Internal.Capture;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
 
-namespace Asparagus.Sdk.Samples
+namespace NX10.Samples
 {
     /// <summary>
     /// Portrait-phone-friendly, safe-area-inset, high-contrast IMGUI Test &amp; Diagnostics Panel backed by central
-    /// <see cref="AsparagusConfig"/> (<c>Assets/NX10/Resources/AsparagusConfig.asset</c>).
+    /// <see cref="NX10Config"/> (<c>Assets/NX10/Resources/NX10Config.asset</c>).
     /// Exposes all 55 game-sent Core Events (plus Rule 19 automatic SDK lifecycle event info = all 58 contract events),
     /// v1.4.0 stateful lifecycle handles, fluent state batching, Decision 209 on-device Ad Propensity evaluation, and offline batch export.
-    /// Open <b>Tools -&gt; Asparagus SDK -&gt; Configuration</b> to configure Staging and Production keys.
+    /// Open <b>Tools -&gt; NX10 SDK -&gt; Configuration</b> to configure Staging and Production keys.
     /// </summary>
-    public sealed class AsparagusStageTestPanel : MonoBehaviour
+    public sealed class NX10StageTestPanel : MonoBehaviour
     {
         private const int MaxLogLines = 18;
         private const float PortraitVirtualWidth = 390f;
@@ -61,17 +61,17 @@ namespace Asparagus.Sdk.Samples
             "All (55 + 3 SDK)"
         };
 
-        [Header("Asparagus Session Configuration")]
-        [Tooltip("Optional config asset override. When left empty, loads Assets/NX10/Resources/AsparagusConfig automatically.")]
-        [SerializeField] private AsparagusConfig _configOverride = null;
+        [Header("NX10 Session Configuration")]
+        [Tooltip("Optional config asset override. When left empty, loads Assets/NX10/Resources/NX10Config automatically.")]
+        [SerializeField] private NX10Config _configOverride = null;
 
-        [Tooltip("Automatically call AsparagusSDK.StartSessionFromConfig when entering Play Mode.")]
+        [Tooltip("Automatically call NX10SDK.StartSessionFromConfig when entering Play Mode.")]
         [SerializeField] private bool _autoStartSessionOnStart = false;
 
         [SerializeField] private string _appVersionOverride = string.Empty;
         [SerializeField] private string _buildNumberOverride = string.Empty;
 
-        private AsparagusConfiguration _runtimeConfig = new AsparagusConfiguration();
+        private NX10Configuration _runtimeConfig = new NX10Configuration();
         private string _configSourceLabel = string.Empty;
         private bool _demoModeOverride;
 #if ENABLE_INPUT_SYSTEM
@@ -87,9 +87,9 @@ namespace Asparagus.Sdk.Samples
         private string _lastExportSummary = string.Empty;
 
         // v1.4.0 stateful lifecycle handles
-        private AsparagusLevelHandle _activeLevelHandle;
-        private AsparagusAdHandle _activeAdHandle;
-        private AsparagusOfferHandle _activeOfferHandle;
+        private NX10LevelHandle _activeLevelHandle;
+        private NX10AdHandle _activeAdHandle;
+        private NX10OfferHandle _activeOfferHandle;
 
         // Section collapse toggles (1, 2, 4, 6 expanded by default for portrait phone usability)
         private bool _expandSession = true;
@@ -135,25 +135,25 @@ namespace Asparagus.Sdk.Samples
 
         private void Awake()
         {
-            AsparagusConfig source = _configOverride != null
+            NX10Config source = _configOverride != null
                 ? _configOverride
-                : AsparagusConfig.LoadFromResources();
+                : NX10Config.LoadFromResources();
 
             if (source != null)
             {
                 _runtimeConfig = source.ToConfiguration();
                 _configSourceLabel = _configOverride != null
                     ? "Inspector Override (" + source.name + ")"
-                    : "NX10/Resources/AsparagusConfig (loaded)";
+                    : "NX10/Resources/NX10Config (loaded)";
             }
             else
             {
-                _runtimeConfig = new AsparagusConfiguration();
-                _configSourceLabel = "Not found - Tools -> Asparagus SDK -> Configuration";
+                _runtimeConfig = new NX10Configuration();
+                _configSourceLabel = "Not found - Tools -> NX10 SDK -> Configuration";
             }
 
             _demoModeOverride = _runtimeConfig.DemoMode;
-            AsparagusSDK.Configure(_runtimeConfig);
+            NX10SDK.Configure(_runtimeConfig);
 
             BuildCoreEventDefinitions();
 
@@ -253,12 +253,12 @@ namespace Asparagus.Sdk.Samples
 
                 float pad = 8f;
                 Rect innerRect = new Rect(pad, pad, Mathf.Max(100f, virtualWidth - pad * 2f), Mathf.Max(100f, virtualHeight - pad * 2f));
-                AsparagusStatusSnapshot status = AsparagusSDK.GetStatusSnapshot();
+                NX10StatusSnapshot status = NX10SDK.GetStatusSnapshot();
 
                 GUILayout.BeginArea(innerRect);
 
                 // Pinned title + compact 3-line status summary card always visible above the scroll view
-                GUILayout.Label("Asparagus SDK v" + AsparagusSDK.SdkVersion + " — Test Panel", _titleStyle);
+                GUILayout.Label("NX10 SDK v" + NX10SDK.SdkVersion + " — Test Panel", _titleStyle);
                 DrawPinnedSummaryCard(status);
                 GUILayout.Space(6f);
 
@@ -292,7 +292,7 @@ namespace Asparagus.Sdk.Samples
             }
         }
 
-        private static string FormatSessionStateLabel(in AsparagusStatusSnapshot s)
+        private static string FormatSessionStateLabel(in NX10StatusSnapshot s)
         {
             if (s.IsRefusedForAppRun) return "REFUSED";
             if (s.IsSessionActive) return "ACTIVE";
@@ -300,7 +300,7 @@ namespace Asparagus.Sdk.Samples
             return "IDLE";
         }
 
-        private void DrawPinnedSummaryCard(in AsparagusStatusSnapshot s)
+        private void DrawPinnedSummaryCard(in NX10StatusSnapshot s)
         {
             GUILayout.BeginVertical(_summaryCardStyle);
             GUILayout.Label(
@@ -335,15 +335,15 @@ namespace Asparagus.Sdk.Samples
                 return;
             }
 
-            AsparagusEnvironment resolvedEnv = _runtimeConfig.ResolveEnvironment(Application.isEditor, Debug.isDebugBuild);
-            string resolvedUrl = AsparagusEndpoints.GetControlPlaneBaseUrl(resolvedEnv);
-            string stagingKey = _runtimeConfig.ResolveApiKeyForEnvironment(AsparagusEnvironment.Staging);
-            string prodKey = _runtimeConfig.ResolveApiKeyForEnvironment(AsparagusEnvironment.Production);
+            NX10Environment resolvedEnv = _runtimeConfig.ResolveEnvironment(Application.isEditor, Debug.isDebugBuild);
+            string resolvedUrl = NX10Endpoints.GetControlPlaneBaseUrl(resolvedEnv);
+            string stagingKey = _runtimeConfig.ResolveApiKeyForEnvironment(NX10Environment.Staging);
+            string prodKey = _runtimeConfig.ResolveApiKeyForEnvironment(NX10Environment.Production);
 
             GUILayout.BeginVertical(_cardStyle);
             GUILayout.Label("Config: " + _configSourceLabel, _labelStyle);
             GUILayout.Label("Resolved: " + resolvedEnv + " -> " + resolvedUrl, _mutedLabelStyle);
-            if (_runtimeConfig.EnvironmentMode == AsparagusEnvironmentMode.Automatic)
+            if (_runtimeConfig.EnvironmentMode == NX10EnvironmentMode.Automatic)
             {
                 GUILayout.Label(
                     "Auto Routing: Editor=" + _runtimeConfig.EditorEnvironment
@@ -357,9 +357,9 @@ namespace Asparagus.Sdk.Samples
             // Environment Mode selector (3 buttons in 1 compact row)
             GUILayout.Label("Environment Mode (runtime preview):", _mutedLabelStyle);
             GUILayout.BeginHorizontal();
-            DrawModeChoiceButton("Auto", AsparagusEnvironmentMode.Automatic);
-            DrawModeChoiceButton("Staging", AsparagusEnvironmentMode.Staging);
-            DrawModeChoiceButton("Prod", AsparagusEnvironmentMode.Production);
+            DrawModeChoiceButton("Auto", NX10EnvironmentMode.Automatic);
+            DrawModeChoiceButton("Staging", NX10EnvironmentMode.Staging);
+            DrawModeChoiceButton("Prod", NX10EnvironmentMode.Production);
             GUILayout.EndHorizontal();
             GUILayout.Space(4f);
 
@@ -368,7 +368,7 @@ namespace Asparagus.Sdk.Samples
             {
                 _demoModeOverride = newDemo;
                 _runtimeConfig.DemoMode = _demoModeOverride;
-                AsparagusSDK.Configure(_runtimeConfig);
+                NX10SDK.Configure(_runtimeConfig);
                 AppendLog("Demo Mode -> " + _demoModeOverride + ".");
             }
 
@@ -400,24 +400,24 @@ namespace Asparagus.Sdk.Samples
             // Session lifecycle buttons in adaptive portrait grid
             DrawGridRow(cols,
                 "Start Session", OnClickStartSession, true,
-                "Stop Session", () => { AsparagusSDK.StopSession(); AppendLog("StopSession() called."); }, false,
-                "Start Telemetry", () => { AsparagusSDK.StartTelemetry(); AppendLog("StartTelemetry() called."); }, false,
-                "Stop Telemetry", () => { AsparagusSDK.StopTelemetry(); AppendLog("StopTelemetry() called."); }, false);
+                "Stop Session", () => { NX10SDK.StopSession(); AppendLog("StopSession() called."); }, false,
+                "Start Telemetry", () => { NX10SDK.StartTelemetry(); AppendLog("StartTelemetry() called."); }, false,
+                "Stop Telemetry", () => { NX10SDK.StopTelemetry(); AppendLog("StopTelemetry() called."); }, false);
 
             DrawGridRow(cols,
                 _touchPaused ? "Resume Touch" : "Pause Touch", () =>
                 {
                     _touchPaused = !_touchPaused;
-                    AsparagusSDK.SetTouchPaused(_touchPaused);
+                    NX10SDK.SetTouchPaused(_touchPaused);
                     AppendLog("SetTouchPaused(" + _touchPaused + ").");
                 }, false,
                 "Force Close Batch", () =>
                 {
-                    bool closed = AsparagusSDK.ForceCloseCurrentWindow(CloseReason.WindowFull);
+                    bool closed = NX10SDK.ForceCloseCurrentWindow(CloseReason.WindowFull);
                     AppendLog("ForceCloseCurrentWindow -> " + closed + ".");
                 }, false,
                 "Evaluate Ad Propensity", OnClickEvaluateAdPropensity, true,
-                "Shutdown SDK", () => { AsparagusSDK.Shutdown(); AppendLog("Shutdown() called."); }, false);
+                "Shutdown SDK", () => { NX10SDK.Shutdown(); AppendLog("Shutdown() called."); }, false);
 
             GUILayout.EndVertical();
         }
@@ -503,12 +503,12 @@ namespace Asparagus.Sdk.Samples
                 DrawGridRow(cols,
                     "Handle: StartLevel", () =>
                     {
-                        _activeLevelHandle = AsparagusSDK.StartLevel("level_" + _levelCounter, attemptNumber: 1, difficulty: 0.6);
+                        _activeLevelHandle = NX10SDK.StartLevel("level_" + _levelCounter, attemptNumber: 1, difficulty: 0.6);
                         AppendLog("StartLevel(level_" + _levelCounter + ") handle opened.");
                     }, true,
                     "Handle: Level.Succeed()", () =>
                     {
-                        bool ok = _activeLevelHandle.Succeed(score: 1500, trigger: AsparagusLevelSuccessTrigger.ObjectiveMet);
+                        bool ok = _activeLevelHandle.Succeed(score: 1500, trigger: NX10LevelSuccessTrigger.ObjectiveMet);
                         AppendLog(ok
                             ? "LevelHandle.Succeed() sent (level_" + _levelCounter + ")."
                             : "LevelHandle.Succeed() ignored (not started or already closed).");
@@ -519,7 +519,7 @@ namespace Asparagus.Sdk.Samples
                     }, false,
                     "Handle: Level.Fail()", () =>
                     {
-                        bool ok = _activeLevelHandle.Fail(score: 250, trigger: AsparagusLevelFailTrigger.TimeExpired);
+                        bool ok = _activeLevelHandle.Fail(score: 250, trigger: NX10LevelFailTrigger.TimeExpired);
                         AppendLog(ok
                             ? "LevelHandle.Fail() sent (level_" + _levelCounter + ")."
                             : "LevelHandle.Fail() ignored (not started or already closed).");
@@ -535,7 +535,7 @@ namespace Asparagus.Sdk.Samples
                 DrawGridRow(cols,
                     "Handle: StartAd (Int)", () =>
                     {
-                        _activeAdHandle = AsparagusSDK.StartAd(AsparagusAdType.Interstitial, placement: "level_end");
+                        _activeAdHandle = NX10SDK.StartAd(NX10AdType.Interstitial, placement: "level_end");
                         AppendLog("StartAd(interstitial) id=" + _activeAdHandle.Id + ".");
                     }, true,
                     "Handle: Ad.Finish()", () =>
@@ -548,15 +548,15 @@ namespace Asparagus.Sdk.Samples
                     }, false,
                     "Handle: ShowOffer", () =>
                     {
-                        _activeOfferHandle = AsparagusSDK.ShowRewardedOffer(
-                            AsparagusOfferType.Coins,
+                        _activeOfferHandle = NX10SDK.ShowRewardedOffer(
+                            NX10OfferType.Coins,
                             100,
-                            AsparagusOfferTrigger.LowCoinsBalance);
+                            NX10OfferTrigger.LowCoinsBalance);
                         AppendLog("ShowRewardedOffer(coins, 100) id=" + _activeOfferHandle.Id + ".");
                     }, false,
                     "Handle: Offer.Hide()", () =>
                     {
-                        bool ok = _activeOfferHandle.Hide(AsparagusOfferHideReason.Accepted);
+                        bool ok = _activeOfferHandle.Hide(NX10OfferHideReason.Accepted);
                         AppendLog(ok
                             ? "OfferHandle.Hide(Accepted) sent."
                             : "OfferHandle.Hide() ignored (not shown or already hidden).");
@@ -565,12 +565,12 @@ namespace Asparagus.Sdk.Samples
                 DrawGridRow(cols,
                     "AdStarted (rewarded)", () =>
                     {
-                        AsparagusSDK.SendCoreEvent.AdStarted("rewarded", placement: "revive", adsInSet: 1, adNumber: 1, id: "ad-rew-1");
+                        NX10SDK.SendCoreEvent.AdStarted("rewarded", placement: "revive", adsInSet: 1, adNumber: 1, id: "ad-rew-1");
                         AppendLog("SendCoreEvent.AdStarted(rewarded, id=ad-rew-1).");
                     }, false,
                     "AdFinished (rewarded)", () =>
                     {
-                        AsparagusSDK.SendCoreEvent.AdFinished("rewarded", placement: "revive", completed: true, adsInSet: 1, adNumber: 1, id: "ad-rew-1");
+                        NX10SDK.SendCoreEvent.AdFinished("rewarded", placement: "revive", completed: true, adsInSet: 1, adNumber: 1, id: "ad-rew-1");
                         AppendLog("SendCoreEvent.AdFinished(rewarded, completed=true).");
                     }, false,
                     _bannerSpanOpen ? "Close CoreSpans.Banner" : "Open CoreSpans.Banner", () =>
@@ -578,12 +578,12 @@ namespace Asparagus.Sdk.Samples
                         _bannerSpanOpen = !_bannerSpanOpen;
                         _bannerData.Clear();
                         _bannerData["placement"] = Value.FromText("hud_bottom");
-                        AsparagusSDK.SendEvent(_bannerSpanOpen ? "banner_shown" : "banner_hidden", _bannerData, CoreSpans.Banner);
+                        NX10SDK.SendEvent(_bannerSpanOpen ? "banner_shown" : "banner_hidden", _bannerData, CoreSpans.Banner);
                         AppendLog("Toggled CoreSpans.Banner -> " + (_bannerSpanOpen ? "OPEN" : "CLOSED") + ".");
                     }, false,
                     "ShouldShowAd(0.5)", () =>
                     {
-                        bool show = AsparagusSDK.ShouldShowAd(0.5, out AdPropensityResult r);
+                        bool show = NX10SDK.ShouldShowAd(0.5, out AdPropensityResult r);
                         AppendLog("ShouldShowAd(0.5) -> " + show + " (Status=" + r.Status + ", Score=" + r.Score.ToString("F4") + ").");
                     }, true);
             }
@@ -616,80 +616,80 @@ namespace Asparagus.Sdk.Samples
             GUILayout.BeginVertical(_cardStyle);
             if (GUILayout.Button("Fluent Batch: SetAttributes(b => View + Level + Coins + HP)", _activeTabButtonStyle, GUILayout.MinHeight(40f)))
             {
-                AsparagusStatusSnapshot before = AsparagusSDK.GetStatusSnapshot();
-                AsparagusSDK.SetAttributes(b => b
-                    .SetView(AsparagusView.Gameplay)
+                NX10StatusSnapshot before = NX10SDK.GetStatusSnapshot();
+                NX10SDK.SetAttributes(b => b
+                    .SetView(NX10View.Gameplay)
                     .SetGameLevel(_levelCounter)
                     .SetNoAds(false)
                     .SetBalance("coins", 500)
                     .SetPlayerHealth(95, 100));
-                AsparagusStatusSnapshot after = AsparagusSDK.GetStatusSnapshot();
+                NX10StatusSnapshot after = NX10SDK.GetStatusSnapshot();
                 AppendLog("Fluent SetAttributes batch (6 keys, 1 record): v" + before.CurrentStateVersion + " -> v" + after.CurrentStateVersion + ".");
             }
 
             if (GUILayout.Button("State.SetView(MainMenu)", _buttonStyle, GUILayout.MinHeight(38f)))
             {
-                AsparagusSDK.State.SetView(AsparagusView.MainMenu);
-                AppendLog("AsparagusSDK.State.SetView(AsparagusView.MainMenu).");
+                NX10SDK.State.SetView(NX10View.MainMenu);
+                AppendLog("NX10SDK.State.SetView(NX10View.MainMenu).");
             }
 
             GUILayout.Space(4f);
             DrawGridRow(cols,
                 "game_level = " + _levelCounter, () =>
                 {
-                    AsparagusSDK.SetAttribute(StandardAttributes.GameLevel, _levelCounter.ToString());
+                    NX10SDK.SetAttribute(StandardAttributes.GameLevel, _levelCounter.ToString());
                     AppendLog("SetAttribute(game_level, " + _levelCounter + ").");
                 }, false,
                 "view = gameplay", () =>
                 {
-                    AsparagusSDK.SetAttribute(StandardAttributes.View, "gameplay");
+                    NX10SDK.SetAttribute(StandardAttributes.View, "gameplay");
                     AppendLog("SetAttribute(view, gameplay).");
                 }, false,
                 "balance_coins = 250", () =>
                 {
-                    AsparagusSDK.SetAttribute(StandardAttributes.BalanceKey("coins"), 250);
+                    NX10SDK.SetAttribute(StandardAttributes.BalanceKey("coins"), 250);
                     AppendLog("SetAttribute(balance_coins, 250).");
                 }, false,
                 "upgrade_speed = 2", () =>
                 {
-                    AsparagusSDK.SetAttribute(StandardAttributes.UpgradeKey("speed"), 2);
+                    NX10SDK.SetAttribute(StandardAttributes.UpgradeKey("speed"), 2);
                     AppendLog("SetAttribute(upgrade_speed, 2).");
                 }, false);
 
             DrawGridRow(cols,
                 "temp_mod_double_xp", () =>
                 {
-                    AsparagusSDK.SetAttribute(StandardAttributes.TemporaryModifierKey("double_xp"), "enabled");
+                    NX10SDK.SetAttribute(StandardAttributes.TemporaryModifierKey("double_xp"), "enabled");
                     AppendLog("SetAttribute(temporary_modifier_double_xp, enabled).");
                 }, false,
                 "no_ads = false", () =>
                 {
-                    AsparagusSDK.SetAttribute(StandardAttributes.NoAds, false);
+                    NX10SDK.SetAttribute(StandardAttributes.NoAds, false);
                     AppendLog("SetAttribute(no_ads, false).");
                 }, false,
                 "RemoveAttribute(view)", () =>
                 {
-                    AsparagusSDK.RemoveAttribute(StandardAttributes.View);
+                    NX10SDK.RemoveAttribute(StandardAttributes.View);
                     AppendLog("RemoveAttribute(view).");
                 }, false,
                 "ClearAttributes()", () =>
                 {
-                    AsparagusSDK.ClearAttributes();
+                    NX10SDK.ClearAttributes();
                     AppendLog("ClearAttributes() called.");
                 }, false);
 
             if (GUILayout.Button("Test Reserved nx10_ Key (Expect Reject)", _buttonStyle, GUILayout.MinHeight(38f)))
             {
-                AsparagusStatusSnapshot before = AsparagusSDK.GetStatusSnapshot();
-                AsparagusSDK.SetAttribute("nx10_forbidden_test", "blocked");
-                AsparagusStatusSnapshot after = AsparagusSDK.GetStatusSnapshot();
+                NX10StatusSnapshot before = NX10SDK.GetStatusSnapshot();
+                NX10SDK.SetAttribute("nx10_forbidden_test", "blocked");
+                NX10StatusSnapshot after = NX10SDK.GetStatusSnapshot();
                 AppendLog("nx10_ rejected: state version unchanged (" + before.CurrentStateVersion + " -> " + after.CurrentStateVersion + ").");
             }
 
             GUILayout.EndVertical();
         }
 
-        private void DrawAdPropensityAndDiagnosticsSection(in AsparagusStatusSnapshot s)
+        private void DrawAdPropensityAndDiagnosticsSection(in NX10StatusSnapshot s)
         {
             if (!DrawSectionHeader("4. Ad Propensity & Full Diagnostics", ref _expandAdPropensityAndDiagnostics))
             {
@@ -766,7 +766,7 @@ namespace Asparagus.Sdk.Samples
                 "Simulate 1s Motion + Swipe", SimulateOneSecondMotionAndSwipe, false,
                 "Export batch.binpb(.gz)", () =>
                 {
-                    bool ok = AsparagusSDK.TryExportCurrentBatch(
+                    bool ok = NX10SDK.TryExportCurrentBatch(
                         Application.persistentDataPath,
                         out string rawPath,
                         out string gzPath,
@@ -818,13 +818,13 @@ namespace Asparagus.Sdk.Samples
             return expanded;
         }
 
-        private void DrawModeChoiceButton(string label, AsparagusEnvironmentMode mode)
+        private void DrawModeChoiceButton(string label, NX10EnvironmentMode mode)
         {
             bool selected = _runtimeConfig.EnvironmentMode == mode;
             if (GUILayout.Button(selected ? ("● " + label) : label, selected ? _activeTabButtonStyle : _buttonStyle, GUILayout.MinHeight(36f)))
             {
                 _runtimeConfig.EnvironmentMode = mode;
-                AsparagusSDK.Configure(_runtimeConfig);
+                NX10SDK.Configure(_runtimeConfig);
                 AppendLog("EnvironmentMode -> " + mode + ".");
             }
         }
@@ -886,291 +886,291 @@ namespace Asparagus.Sdk.Samples
                 // 1. Levels (10)
                 new CoreEventButtonDef(EventCategory.Levels, "LevelStarted", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.LevelStarted(_levelCounter.ToString(), attemptNumber: 1, difficulty: 0.5);
+                    NX10SDK.SendCoreEvent.LevelStarted(_levelCounter.ToString(), attemptNumber: 1, difficulty: 0.5);
                     AppendLog("LevelStarted(" + _levelCounter + ").");
                 }),
                 new CoreEventButtonDef(EventCategory.Levels, "LevelSucceeded", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.LevelSucceeded(_levelCounter.ToString(), score: 1250, duration: 42.5, attemptNumber: 1, trigger: "objective_met");
+                    NX10SDK.SendCoreEvent.LevelSucceeded(_levelCounter.ToString(), score: 1250, duration: 42.5, attemptNumber: 1, trigger: "objective_met");
                     AppendLog("LevelSucceeded(" + _levelCounter + ", trigger=objective_met).");
                     _levelCounter++;
                 }),
                 new CoreEventButtonDef(EventCategory.Levels, "LevelFailed", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.LevelFailed(_levelCounter.ToString(), score: 300, duration: 18.0, attemptNumber: 1, trigger: "time_expired");
+                    NX10SDK.SendCoreEvent.LevelFailed(_levelCounter.ToString(), score: 300, duration: 18.0, attemptNumber: 1, trigger: "time_expired");
                     AppendLog("LevelFailed(" + _levelCounter + ", trigger=time_expired).");
                 }),
                 new CoreEventButtonDef(EventCategory.Levels, "LevelFinished", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.LevelFinished(_levelCounter.ToString(), score: 950, attemptNumber: 1);
+                    NX10SDK.SendCoreEvent.LevelFinished(_levelCounter.ToString(), score: 950, attemptNumber: 1);
                     AppendLog("LevelFinished(" + _levelCounter + ", score=950).");
                 }),
                 new CoreEventButtonDef(EventCategory.Levels, "TutorialStepStarted", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.TutorialStepStarted("step_1_controls");
+                    NX10SDK.SendCoreEvent.TutorialStepStarted("step_1_controls");
                     AppendLog("TutorialStepStarted(step_1_controls).");
                 }),
                 new CoreEventButtonDef(EventCategory.Levels, "TutorialStepFinished", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.TutorialStepFinished("step_1_controls");
+                    NX10SDK.SendCoreEvent.TutorialStepFinished("step_1_controls");
                     AppendLog("TutorialStepFinished(step_1_controls).");
                 }),
                 new CoreEventButtonDef(EventCategory.Levels, "CheckpointReached", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.CheckpointReached("mid_level_gate");
+                    NX10SDK.SendCoreEvent.CheckpointReached("mid_level_gate");
                     AppendLog("CheckpointReached(mid_level_gate).");
                 }),
                 new CoreEventButtonDef(EventCategory.Levels, "PlayerLevelIncrease", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.PlayerLevelIncrease(_playerLevelCounter, 1, "xp_threshold");
+                    NX10SDK.SendCoreEvent.PlayerLevelIncrease(_playerLevelCounter, 1, "xp_threshold");
                     AppendLog("PlayerLevelIncrease(newLevel=" + _playerLevelCounter + ").");
                     _playerLevelCounter++;
                 }),
                 new CoreEventButtonDef(EventCategory.Levels, "PlayerXpIncreased", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.PlayerXpIncreased(150, "level_win");
+                    NX10SDK.SendCoreEvent.PlayerXpIncreased(150, "level_win");
                     AppendLog("PlayerXpIncreased(150, level_win).");
                 }),
                 new CoreEventButtonDef(EventCategory.Levels, "AchievementEarned", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.AchievementEarned("first_victory");
+                    NX10SDK.SendCoreEvent.AchievementEarned("first_victory");
                     AppendLog("AchievementEarned(first_victory).");
                 }),
 
                 // 2. Ads (5)
                 new CoreEventButtonDef(EventCategory.Ads, "AdStarted (interstitial)", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.AdStarted("interstitial", placement: "level_end", adsInSet: 1, adNumber: 1, id: "ad-int-1");
+                    NX10SDK.SendCoreEvent.AdStarted("interstitial", placement: "level_end", adsInSet: 1, adNumber: 1, id: "ad-int-1");
                     AppendLog("AdStarted(interstitial, id=ad-int-1).");
                 }),
                 new CoreEventButtonDef(EventCategory.Ads, "AdFinished (interstitial)", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.AdFinished("interstitial", placement: "level_end", completed: true, adsInSet: 1, adNumber: 1, id: "ad-int-1");
+                    NX10SDK.SendCoreEvent.AdFinished("interstitial", placement: "level_end", completed: true, adsInSet: 1, adNumber: 1, id: "ad-int-1");
                     AppendLog("AdFinished(interstitial, completed=true).");
                 }),
                 new CoreEventButtonDef(EventCategory.Ads, "AdRevenue", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.AdRevenue("interstitial", 0.015, "USD", Outcomes.Converted, network: "demo_net", reason: "impression", id: "ad-int-1");
+                    NX10SDK.SendCoreEvent.AdRevenue("interstitial", 0.015, "USD", Outcomes.Converted, network: "demo_net", reason: "impression", id: "ad-int-1");
                     AppendLog("AdRevenue(0.015 USD, Converted).");
                 }),
                 new CoreEventButtonDef(EventCategory.Ads, "RewardedOfferShown", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.RewardedOfferShown("offer-1", "extra_life", 1, "level_failed");
+                    NX10SDK.SendCoreEvent.RewardedOfferShown("offer-1", "extra_life", 1, "level_failed");
                     AppendLog("RewardedOfferShown(offer-1, extra_life).");
                 }),
                 new CoreEventButtonDef(EventCategory.Ads, "RewardedOfferHidden", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.RewardedOfferHidden("offer-1", "extra_life", 1, "level_failed", "accepted");
+                    NX10SDK.SendCoreEvent.RewardedOfferHidden("offer-1", "extra_life", 1, "level_failed", "accepted");
                     AppendLog("RewardedOfferHidden(offer-1, accepted).");
                 }),
 
                 // 3. IAP & Econ (7)
                 new CoreEventButtonDef(EventCategory.IapEcon, "PurchaseViewOpened", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.PurchaseViewOpened("shop_bundle", product: "starter_pack", amount: 4.99, currency: "USD", id: "pv-1", entryPoint: "demo_panel");
+                    NX10SDK.SendCoreEvent.PurchaseViewOpened("shop_bundle", product: "starter_pack", amount: 4.99, currency: "USD", id: "pv-1", entryPoint: "demo_panel");
                     AppendLog("PurchaseViewOpened(starter_pack, 4.99 USD).");
                 }),
                 new CoreEventButtonDef(EventCategory.IapEcon, "Purchase (4.99 USD)", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.Purchase("starter_pack", 4.99, "USD", Outcomes.Converted, reason: "purchased", quantity: 1, transactionId: "tx-demo-1", id: "iap-1", entryPoint: "demo_panel");
+                    NX10SDK.SendCoreEvent.Purchase("starter_pack", 4.99, "USD", Outcomes.Converted, reason: "purchased", quantity: 1, transactionId: "tx-demo-1", id: "iap-1", entryPoint: "demo_panel");
                     AppendLog("Purchase(starter_pack, amount=4.99 USD).");
                 }),
                 new CoreEventButtonDef(EventCategory.IapEcon, "PurchaseViewClosed", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.PurchaseViewClosed("shop_bundle", product: "starter_pack", amount: 4.99, currency: "USD", reason: "purchased", id: "pv-1", entryPoint: "demo_panel");
+                    NX10SDK.SendCoreEvent.PurchaseViewClosed("shop_bundle", product: "starter_pack", amount: 4.99, currency: "USD", reason: "purchased", id: "pv-1", entryPoint: "demo_panel");
                     AppendLog("PurchaseViewClosed(starter_pack, purchased).");
                 }),
                 new CoreEventButtonDef(EventCategory.IapEcon, "VirtualCurrencyGained", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.VirtualCurrencyGained("coins", 250, "level_win");
+                    NX10SDK.SendCoreEvent.VirtualCurrencyGained("coins", 250, "level_win");
                     AppendLog("VirtualCurrencyGained(coins, +250).");
                 }),
                 new CoreEventButtonDef(EventCategory.IapEcon, "VirtualCurrencySpent", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.VirtualCurrencySpent("coins", 100, "speed_upgrade");
+                    NX10SDK.SendCoreEvent.VirtualCurrencySpent("coins", 100, "speed_upgrade");
                     AppendLog("VirtualCurrencySpent(coins, -100).");
                 }),
                 new CoreEventButtonDef(EventCategory.IapEcon, "UpgradeGained", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.UpgradeGained("speed", 1, "shop");
+                    NX10SDK.SendCoreEvent.UpgradeGained("speed", 1, "shop");
                     AppendLog("UpgradeGained(speed, +1).");
                 }),
                 new CoreEventButtonDef(EventCategory.IapEcon, "UpgradeLost", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.UpgradeLost("speed", 1, "reset");
+                    NX10SDK.SendCoreEvent.UpgradeLost("speed", 1, "reset");
                     AppendLog("UpgradeLost(speed, -1).");
                 }),
 
                 // 4. UI & Map (11)
                 new CoreEventButtonDef(EventCategory.UiMap, "PopupShown", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.PopupShown("in_game_purchase", "demo_button");
+                    NX10SDK.SendCoreEvent.PopupShown("in_game_purchase", "demo_button");
                     AppendLog("PopupShown(in_game_purchase, demo_button).");
                 }),
                 new CoreEventButtonDef(EventCategory.UiMap, "PopupAccepted", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.PopupAccepted("in_game_purchase", "demo_button");
+                    NX10SDK.SendCoreEvent.PopupAccepted("in_game_purchase", "demo_button");
                     AppendLog("PopupAccepted(in_game_purchase, demo_button).");
                 }),
                 new CoreEventButtonDef(EventCategory.UiMap, "PopupClosed", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.PopupClosed("in_game_purchase", "demo_button");
+                    NX10SDK.SendCoreEvent.PopupClosed("in_game_purchase", "demo_button");
                     AppendLog("PopupClosed(in_game_purchase, demo_button).");
                 }),
                 new CoreEventButtonDef(EventCategory.UiMap, "ButtonShown", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.ButtonShown("shop", "main_hud");
+                    NX10SDK.SendCoreEvent.ButtonShown("shop", "main_hud");
                     AppendLog("ButtonShown(shop, main_hud).");
                 }),
                 new CoreEventButtonDef(EventCategory.UiMap, "ButtonClicked", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.ButtonClicked("shop", "main_hud");
+                    NX10SDK.SendCoreEvent.ButtonClicked("shop", "main_hud");
                     AppendLog("ButtonClicked(shop, main_hud).");
                 }),
                 new CoreEventButtonDef(EventCategory.UiMap, "ButtonHidden", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.ButtonHidden("shop", "main_hud");
+                    NX10SDK.SendCoreEvent.ButtonHidden("shop", "main_hud");
                     AppendLog("ButtonHidden(shop, main_hud).");
                 }),
                 new CoreEventButtonDef(EventCategory.UiMap, "SettingsOpened", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.SettingsOpened();
+                    NX10SDK.SendCoreEvent.SettingsOpened();
                     AppendLog("SettingsOpened().");
                 }),
                 new CoreEventButtonDef(EventCategory.UiMap, "SettingsClosed", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.SettingsClosed();
+                    NX10SDK.SendCoreEvent.SettingsClosed();
                     AppendLog("SettingsClosed().");
                 }),
                 new CoreEventButtonDef(EventCategory.UiMap, "SettingsChanged", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.SettingsChanged("music", "off");
+                    NX10SDK.SendCoreEvent.SettingsChanged("music", "off");
                     AppendLog("SettingsChanged(music, off).");
                 }),
                 new CoreEventButtonDef(EventCategory.UiMap, "MapOpened", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.MapOpened();
+                    NX10SDK.SendCoreEvent.MapOpened();
                     AppendLog("MapOpened().");
                 }),
                 new CoreEventButtonDef(EventCategory.UiMap, "MapClosed", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.MapClosed();
+                    NX10SDK.SendCoreEvent.MapClosed();
                     AppendLog("MapClosed().");
                 }),
 
                 // 5. Combat (8)
                 new CoreEventButtonDef(EventCategory.Combat, "FightStarted", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.FightStarted("arena_wave", 3, 450.0);
+                    NX10SDK.SendCoreEvent.FightStarted("arena_wave", 3, 450.0);
                     AppendLog("FightStarted(arena_wave, 3 opps).");
                 }),
                 new CoreEventButtonDef(EventCategory.Combat, "FightWon", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.FightWon("arena_wave", 3, 25.0);
+                    NX10SDK.SendCoreEvent.FightWon("arena_wave", 3, 25.0);
                     AppendLog("FightWon(arena_wave, hpLost=25).");
                 }),
                 new CoreEventButtonDef(EventCategory.Combat, "FightLost", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.FightLost("boss_fight", 1, 180.0, 0);
+                    NX10SDK.SendCoreEvent.FightLost("boss_fight", 1, 180.0, 0);
                     AppendLog("FightLost(boss_fight, oppHpRem=180).");
                 }),
                 new CoreEventButtonDef(EventCategory.Combat, "PlayerDied", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.PlayerDied();
+                    NX10SDK.SendCoreEvent.PlayerDied();
                     AppendLog("PlayerDied().");
                 }),
                 new CoreEventButtonDef(EventCategory.Combat, "ItemEquipped", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.ItemEquipped("iron_sword", "weapon");
+                    NX10SDK.SendCoreEvent.ItemEquipped("iron_sword", "weapon");
                     AppendLog("ItemEquipped(iron_sword, weapon).");
                 }),
                 new CoreEventButtonDef(EventCategory.Combat, "TempModifierGained", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.TemporaryModifierGained("double_xp", 1, "potion");
+                    NX10SDK.SendCoreEvent.TemporaryModifierGained("double_xp", 1, "potion");
                     AppendLog("TemporaryModifierGained(double_xp, +1).");
                 }),
                 new CoreEventButtonDef(EventCategory.Combat, "TempModifierLost", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.TemporaryModifierLost("double_xp", 1, "expired");
+                    NX10SDK.SendCoreEvent.TemporaryModifierLost("double_xp", 1, "expired");
                     AppendLog("TemporaryModifierLost(double_xp, -1).");
                 }),
                 new CoreEventButtonDef(EventCategory.Combat, "GameplayEvent", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.GameplayEvent("jump_combo");
+                    NX10SDK.SendCoreEvent.GameplayEvent("jump_combo");
                     AppendLog("GameplayEvent(jump_combo -> gamplay_event).");
                 }),
 
                 // 6. Story & Hints (9)
                 new CoreEventButtonDef(EventCategory.StoryHints, "CutsceneStarted", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.CutsceneStarted("intro_01");
+                    NX10SDK.SendCoreEvent.CutsceneStarted("intro_01");
                     AppendLog("CutsceneStarted(intro_01).");
                 }),
                 new CoreEventButtonDef(EventCategory.StoryHints, "CutsceneSkipped", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.CutsceneSkipped("intro_01", 4.5);
+                    NX10SDK.SendCoreEvent.CutsceneSkipped("intro_01", 4.5);
                     AppendLog("CutsceneSkipped(intro_01, 4.5s).");
                 }),
                 new CoreEventButtonDef(EventCategory.StoryHints, "CutsceneFinished", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.CutsceneFinished("intro_01");
+                    NX10SDK.SendCoreEvent.CutsceneFinished("intro_01");
                     AppendLog("CutsceneFinished(intro_01).");
                 }),
                 new CoreEventButtonDef(EventCategory.StoryHints, "NpcChatStarted", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.NpcChatStarted("blacksmith_01");
+                    NX10SDK.SendCoreEvent.NpcChatStarted("blacksmith_01");
                     AppendLog("NpcChatStarted(blacksmith_01).");
                 }),
                 new CoreEventButtonDef(EventCategory.StoryHints, "NpcChatProgressed", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.NpcChatProgressed("blacksmith_01", 380.0);
+                    NX10SDK.SendCoreEvent.NpcChatProgressed("blacksmith_01", 380.0);
                     AppendLog("NpcChatProgressed(blacksmith_01, 380ms).");
                 }),
                 new CoreEventButtonDef(EventCategory.StoryHints, "NpcChatFinished", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.NpcChatFinished("blacksmith_01");
+                    NX10SDK.SendCoreEvent.NpcChatFinished("blacksmith_01");
                     AppendLog("NpcChatFinished(blacksmith_01).");
                 }),
                 new CoreEventButtonDef(EventCategory.StoryHints, "HintOffered", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.HintOffered("puzzle_hint");
+                    NX10SDK.SendCoreEvent.HintOffered("puzzle_hint");
                     AppendLog("HintOffered(puzzle_hint).");
                 }),
                 new CoreEventButtonDef(EventCategory.StoryHints, "HintAccepted", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.HintAccepted("puzzle_hint");
+                    NX10SDK.SendCoreEvent.HintAccepted("puzzle_hint");
                     AppendLog("HintAccepted(puzzle_hint).");
                 }),
                 new CoreEventButtonDef(EventCategory.StoryHints, "HintRejected", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.HintRejected("puzzle_hint");
+                    NX10SDK.SendCoreEvent.HintRejected("puzzle_hint");
                     AppendLog("HintRejected(puzzle_hint).");
                 }),
 
                 // 7. Gambling (5)
                 new CoreEventButtonDef(EventCategory.Gambling, "GamblingRoundStarted", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.GamblingRoundStarted("slots", machine: "lucky_7", betAmount: 10, betCurrency: "chips", autoSpin: false);
+                    NX10SDK.SendCoreEvent.GamblingRoundStarted("slots", machine: "lucky_7", betAmount: 10, betCurrency: "chips", autoSpin: false);
                     AppendLog("GamblingRoundStarted(slots, bet=10).");
                 }),
                 new CoreEventButtonDef(EventCategory.Gambling, "GamblingWagerAction", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.GamblingWagerAction("poker", "chips", 25, "raise", "button");
+                    NX10SDK.SendCoreEvent.GamblingWagerAction("poker", "chips", 25, "raise", "button");
                     AppendLog("GamblingWagerAction(poker, +25 raise).");
                 }),
                 new CoreEventButtonDef(EventCategory.Gambling, "GamblingDecision", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.GamblingDecision("blackjack", "chips", 10, "hit");
+                    NX10SDK.SendCoreEvent.GamblingDecision("blackjack", "chips", 10, "hit");
                     AppendLog("GamblingDecision(blackjack, hit).");
                 }),
                 new CoreEventButtonDef(EventCategory.Gambling, "GamblingAutoToggled", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.GamblingAutoToggled("slots", "on");
+                    NX10SDK.SendCoreEvent.GamblingAutoToggled("slots", "on");
                     AppendLog("GamblingAutoToggled(slots, on).");
                 }),
                 new CoreEventButtonDef(EventCategory.Gambling, "GamblingRoundFinished", () =>
                 {
-                    AsparagusSDK.SendCoreEvent.GamblingRoundFinished("slots", "win", betAmount: 10, betCurrency: "chips", returnAmount: 35, returnCurrency: "chips", machine: "lucky_7");
+                    NX10SDK.SendCoreEvent.GamblingRoundFinished("slots", "win", betAmount: 10, betCurrency: "chips", returnAmount: 35, returnCurrency: "chips", machine: "lucky_7");
                     AppendLog("GamblingRoundFinished(slots, win +35).");
                 })
             };
@@ -1188,16 +1188,16 @@ namespace Asparagus.Sdk.Samples
         private void OnClickStartSession()
         {
             _runtimeConfig.DemoMode = _demoModeOverride;
-            AsparagusSDK.Configure(_runtimeConfig);
+            NX10SDK.Configure(_runtimeConfig);
 
-            bool ok = AsparagusSDK.StartSessionFromConfig(
+            bool ok = NX10SDK.StartSessionFromConfig(
                 appVersion: NullIfEmpty(_appVersionOverride),
                 buildNumber: NullIfEmpty(_buildNumberOverride),
                 demo: _demoModeOverride,
                 onCompleted: OnSessionStartCompleted);
             AppendLog(ok
-                ? "SessionStart dispatched via AsparagusConfig."
-                : "StartSession failed (configure API key via Tools -> Asparagus SDK -> Configuration or env var).");
+                ? "SessionStart dispatched via NX10Config."
+                : "StartSession failed (configure API key via Tools -> NX10 SDK -> Configuration or env var).");
         }
 
         private void OnSessionStartCompleted(SessionStartResult res)
@@ -1212,7 +1212,7 @@ namespace Asparagus.Sdk.Samples
 
         private void OnClickEvaluateAdPropensity()
         {
-            AdPropensityResult res = AsparagusSDK.GetAdPropensity();
+            AdPropensityResult res = NX10SDK.GetAdPropensity();
             AppendLog("GetAdPropensity(): Status=" + res.Status
                 + ", Score=" + res.Score.ToString("F4")
                 + ", Above0.5=" + res.IsAboveCutoff(0.5) + ".");
@@ -1220,7 +1220,7 @@ namespace Asparagus.Sdk.Samples
 
         private void SimulateOneSecondMotionAndSwipe()
         {
-            long baseUs = Math.Max(AsparagusSDK.GetCurrentUnityTimeUs(), _simTimestampUs);
+            long baseUs = Math.Max(NX10SDK.GetCurrentUnityTimeUs(), _simTimestampUs);
 
             // 100 Hz Accelerometer (ValueUnit.G per Unity Input System W1-09) + Gyroscope (rad/s) over 1s
             for (int i = 0; i < 100; i++)
@@ -1231,8 +1231,8 @@ namespace Asparagus.Sdk.Samples
                 float ay = 0.015f * Mathf.Cos(t * 6.283185f);
                 float az = 1.0f + 0.005f * Mathf.Sin(t * 12.56637f);
 
-                AsparagusSDK.InjectSimulatedMotionSample(new RawMotionSample(
-                    Asparagus.Sdk.Contracts.Sensor.Accelerometer,
+                NX10SDK.InjectSimulatedMotionSample(new RawMotionSample(
+                    NX10.Contracts.Sensor.Accelerometer,
                     CaptureSource.UnityEvents,
                     FallbackReason.Unspecified,
                     Clock.Unity,
@@ -1242,8 +1242,8 @@ namespace Asparagus.Sdk.Samples
                     ay,
                     az));
 
-                AsparagusSDK.InjectSimulatedMotionSample(new RawMotionSample(
-                    Asparagus.Sdk.Contracts.Sensor.Gyroscope,
+                NX10SDK.InjectSimulatedMotionSample(new RawMotionSample(
+                    NX10.Contracts.Sensor.Gyroscope,
                     CaptureSource.UnityEvents,
                     FallbackReason.Unspecified,
                     Clock.Unity,
@@ -1258,8 +1258,8 @@ namespace Asparagus.Sdk.Samples
             for (int i = 0; i < 10; i++)
             {
                 long tsUs = baseUs + i * 100000L;
-                AsparagusSDK.InjectSimulatedMotionSample(new RawMotionSample(
-                    Asparagus.Sdk.Contracts.Sensor.Gravity,
+                NX10SDK.InjectSimulatedMotionSample(new RawMotionSample(
+                    NX10.Contracts.Sensor.Gravity,
                     CaptureSource.UnityEvents,
                     FallbackReason.Unspecified,
                     Clock.Unity,
@@ -1269,8 +1269,8 @@ namespace Asparagus.Sdk.Samples
                     0.002f,
                     1.0f));
 
-                AsparagusSDK.InjectSimulatedMotionSample(new RawMotionSample(
-                    Asparagus.Sdk.Contracts.Sensor.Magnetometer,
+                NX10SDK.InjectSimulatedMotionSample(new RawMotionSample(
+                    NX10.Contracts.Sensor.Magnetometer,
                     CaptureSource.UnityEvents,
                     FallbackReason.Unspecified,
                     Clock.Unity,
@@ -1291,7 +1291,7 @@ namespace Asparagus.Sdk.Samples
 
                 float px = 120f + i * 8f;
                 float py = 320f + Mathf.Sin(i * 0.1f) * 40f;
-                AsparagusSDK.InjectSimulatedTouchSample(new RawTouchSample(
+                NX10SDK.InjectSimulatedTouchSample(new RawTouchSample(
                     fingerId: 1u,
                     phase: phase,
                     timeUs: tsUs,

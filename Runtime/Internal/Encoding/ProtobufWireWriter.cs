@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 
-namespace Asparagus.Sdk.Internal.Encoding
+namespace NX10.Internal.Encoding
 {
     /// <summary>
     /// Reusable, allocation-free Protobuf wire-format writer supporting Proto3 primitives,

@@ -1,20 +1,20 @@
 using System;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 #if UNITY_ANDROID && !UNITY_EDITOR
 using UnityEngine;
 #endif
 
-namespace Asparagus.Sdk.Internal.Capture
+namespace NX10.Internal.Capture
 {
     /// <summary>
     /// Cached-JNI Android native sensor bridge and system-state provider backed by
-    /// <c>com.asparagus.sdk.AsparagusSensorPlugin</c>. Uses pre-allocated <c>jvalue[]</c> buffers
+    /// <c>com.nx10.sdk.NX10SensorPlugin</c>. Uses pre-allocated <c>jvalue[]</c> buffers
     /// and cached method IDs so steady-state polling allocates zero managed bytes.
     /// </summary>
     public sealed class AndroidNativeMotionBridge : INativeMotionBridge, ISystemStateProvider
     {
 #if UNITY_ANDROID && !UNITY_EDITOR
-        private const string PluginClassName = "com/asparagus/sdk/AsparagusSensorPlugin";
+        private const string PluginClassName = "com/nx10/sdk/NX10SensorPlugin";
 
         private bool _initAttempted;
         private bool _available;

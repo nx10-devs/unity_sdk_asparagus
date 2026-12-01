@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Encoding;
+using NX10.Contracts;
+using NX10.Internal.Encoding;
 
-namespace Asparagus.Sdk.Internal.Tracking
+namespace NX10.Internal.Tracking
 {
     /// <summary>
     /// Tracks game state and SDK-owned <c>nx10_*</c> state (W15-04 / Decision 152),
@@ -102,7 +102,7 @@ namespace Asparagus.Sdk.Internal.Tracking
 
                 if (SdkStateKeys.IsReservedKey(key))
                 {
-                    LogWarning("[AsparagusSDK] Ignored SetAttribute for reserved SDK state key '" + key + "'. Keys starting with 'nx10_' are reserved for the SDK.");
+                    LogWarning("[NX10SDK] Ignored SetAttribute for reserved SDK state key '" + key + "'. Keys starting with 'nx10_' are reserved for the SDK.");
                     return false;
                 }
 
@@ -151,7 +151,7 @@ namespace Asparagus.Sdk.Internal.Tracking
 
                 if (SdkStateKeys.IsReservedKey(key))
                 {
-                    LogWarning("[AsparagusSDK] Ignored RemoveAttribute for reserved SDK state key '" + key + "'. Keys starting with 'nx10_' are reserved for the SDK.");
+                    LogWarning("[NX10SDK] Ignored RemoveAttribute for reserved SDK state key '" + key + "'. Keys starting with 'nx10_' are reserved for the SDK.");
                     return false;
                 }
 
@@ -494,7 +494,7 @@ namespace Asparagus.Sdk.Internal.Tracking
         {
             if (sawReserved)
             {
-                LogWarning("[AsparagusSDK] Ignored reserved SDK state key(s) in SetAttributes (e.g. '" + firstReserved + "'). Keys starting with 'nx10_' are reserved for the SDK.");
+                LogWarning("[NX10SDK] Ignored reserved SDK state key(s) in SetAttributes (e.g. '" + firstReserved + "'). Keys starting with 'nx10_' are reserved for the SDK.");
             }
 
             if (hitKeyLimit && _diagnostics != null)

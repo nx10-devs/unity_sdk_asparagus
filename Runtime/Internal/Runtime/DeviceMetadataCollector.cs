@@ -1,10 +1,10 @@
 using System;
 using System.Globalization;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Capture;
-using Asparagus.Sdk.Internal.Encoding;
+using NX10.Contracts;
+using NX10.Internal.Capture;
+using NX10.Internal.Encoding;
 
-namespace Asparagus.Sdk.Internal.Runtime
+namespace NX10.Internal.Runtime
 {
     public sealed class DeviceMetadataSnapshot
     {

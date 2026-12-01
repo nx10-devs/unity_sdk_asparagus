@@ -1,16 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Asparagus.Sdk;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Capture;
-using Asparagus.Sdk.Internal.Encoding;
-using Asparagus.Sdk.Internal.Network;
-using Asparagus.Sdk.Internal.Runtime;
-using Asparagus.Sdk.Internal.Time;
+using NX10;
+using NX10.Contracts;
+using NX10.Internal.Capture;
+using NX10.Internal.Encoding;
+using NX10.Internal.Network;
+using NX10.Internal.Runtime;
+using NX10.Internal.Time;
 using NUnit.Framework;
 
-namespace Asparagus.Sdk.Tests
+namespace NX10.Tests
 {
     [TestFixture]
     public sealed class Milestone15WindowRulesTests
@@ -20,15 +20,15 @@ namespace Asparagus.Sdk.Tests
         [SetUp]
         public void SetUp()
         {
-            _tempDir = Path.Combine(Path.GetTempPath(), "asparagus_m15_test_" + Guid.NewGuid().ToString("N"));
+            _tempDir = Path.Combine(Path.GetTempPath(), "nx10_m15_test_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tempDir);
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
         }
 
         [TearDown]
         public void TearDown()
         {
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
             try
             {
                 if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))
@@ -276,7 +276,7 @@ namespace Asparagus.Sdk.Tests
             public void Dispose() { }
         }
 
-        private AsparagusRuntime CreateRuntime(
+        private NX10Runtime CreateRuntime(
             FakeClock clock,
             MockHttpTransport http,
             IMotionCaptureSource motion,
@@ -286,7 +286,7 @@ namespace Asparagus.Sdk.Tests
         {
             string dir = string.IsNullOrEmpty(subDir) ? _tempDir : Path.Combine(_tempDir, subDir);
             Directory.CreateDirectory(dir);
-            return new AsparagusRuntime(new AsparagusRuntimeOptions
+            return new NX10Runtime(new NX10RuntimeOptions
             {
                 SdkVersion = new SdkVersion(1, 3, 0),
                 StorageBaseDirectory = dir,
@@ -396,10 +396,10 @@ namespace Asparagus.Sdk.Tests
             FakeMotionSource motion = new FakeMotionSource();
             FakeTouchSource touch = new FakeTouchSource();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, motion, touch, subDir: "rule1"))
+            using (NX10Runtime rt = CreateRuntime(clock, http, motion, touch, subDir: "rule1"))
             {
                 http.EnqueueJson(200L, MakeSessionStartJson("ses-r1", baseUtcMs, batchLengthS: 10u));
-                Assert.IsTrue(rt.StartSession(AsparagusEnvironment.Staging, "stage-key"));
+                Assert.IsTrue(rt.StartSession(NX10Environment.Staging, "stage-key"));
 
                 // Stale pre-window samples (< window_start_us = baseUs + 0) must be dropped!
                 motion.QueueSample(new RawMotionSample(Sensor.Accelerometer, CaptureSource.NativeAndroid, FallbackReason.Unspecified, Clock.Sensor, ValueUnit.MetresPerSecondSquared, 4900000L, 0.1f, 0.2f, 9.8f));
@@ -484,10 +484,10 @@ namespace Asparagus.Sdk.Tests
             FakeMotionSource motion = new FakeMotionSource();
             FakeTouchSource touch = new FakeTouchSource();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, motion, touch, subDir: "rule2"))
+            using (NX10Runtime rt = CreateRuntime(clock, http, motion, touch, subDir: "rule2"))
             {
                 http.EnqueueJson(200L, MakeSessionStartJson("ses-r2", baseUtcMs, batchLengthS: 10u));
-                Assert.IsTrue(rt.StartSession(AsparagusEnvironment.Staging, "stage-key"));
+                Assert.IsTrue(rt.StartSession(NX10Environment.Staging, "stage-key"));
 
                 // Early close #1: StopTelemetry() at t = 3.4s -> covers [0, 4), closed_us = 3.4s
                 clock.SteadyTimeUs = 3400000L;
@@ -564,10 +564,10 @@ namespace Asparagus.Sdk.Tests
             FakeMotionSource motion = new FakeMotionSource();
             FakeTouchSource touch = new FakeTouchSource { CurrentTouchMode = TouchMode.Events };
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, motion, touch, subDir: "rule3_active"))
+            using (NX10Runtime rt = CreateRuntime(clock, http, motion, touch, subDir: "rule3_active"))
             {
                 http.EnqueueJson(200L, MakeSessionStartJson("ses-r3a", baseUtcMs, batchLengthS: 10u));
-                Assert.IsTrue(rt.StartSession(AsparagusEnvironment.Staging, "stage-key"));
+                Assert.IsTrue(rt.StartSession(NX10Environment.Staging, "stage-key"));
 
                 // Window 1: Active touch capture, 0 finger touches -> Batch.Touch MUST be non-null with 0 contacts!
                 clock.SteadyTimeUs = 10000000L;
@@ -604,7 +604,7 @@ namespace Asparagus.Sdk.Tests
             // Platform without touch capture (TouchMode.Unspecified) -> Batch.Touch MUST be null!
             FakeClock clockNull = new FakeClock { SteadyTimeUs = 0L, UnityTimeUs = 100000L, WallUtcMs = baseUtcMs };
             MockHttpTransport httpNull = new MockHttpTransport();
-            using (AsparagusRuntime rtNull = CreateRuntime(
+            using (NX10Runtime rtNull = CreateRuntime(
                 clockNull,
                 httpNull,
                 new FakeMotionSource(),
@@ -612,7 +612,7 @@ namespace Asparagus.Sdk.Tests
                 subDir: "rule3_null"))
             {
                 httpNull.EnqueueJson(200L, MakeSessionStartJson("ses-r3n", baseUtcMs, batchLengthS: 10u));
-                Assert.IsTrue(rtNull.StartSession(AsparagusEnvironment.Staging, "stage-key"));
+                Assert.IsTrue(rtNull.StartSession(NX10Environment.Staging, "stage-key"));
 
                 clockNull.SteadyTimeUs = 10000000L;
                 clockNull.UnityTimeUs = 10100000L;
@@ -643,11 +643,11 @@ namespace Asparagus.Sdk.Tests
             clock.SensorClockProvider = mobileCoord;
             MockHttpTransport http = new MockHttpTransport();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, mobileCoord, new FakeTouchSource(), subDir: "rule4_mobile"))
+            using (NX10Runtime rt = CreateRuntime(clock, http, mobileCoord, new FakeTouchSource(), subDir: "rule4_mobile"))
             {
                 // Start with MotionSource.Unity (no native sensor running) -> Header.Clocks.HasSensorUs MUST still be true!
                 http.EnqueueJson(200L, MakeSessionStartJson("ses-r4m", baseUtcMs, batchLengthS: 10u, extraSettings: @", ""motion_source"": ""MOTION_SOURCE_UNITY"""));
-                Assert.IsTrue(rt.StartSession(AsparagusEnvironment.Staging, "stage-key"));
+                Assert.IsTrue(rt.StartSession(NX10Environment.Staging, "stage-key"));
 
                 clock.SteadyTimeUs = 10000000L;
                 clock.UnityTimeUs = 10100000L;
@@ -677,10 +677,10 @@ namespace Asparagus.Sdk.Tests
             desktopClock.SensorClockProvider = desktopCoord;
             MockHttpTransport desktopHttp = new MockHttpTransport();
 
-            using (AsparagusRuntime rtDesktop = CreateRuntime(desktopClock, desktopHttp, desktopCoord, new FakeTouchSource(), subDir: "rule4_desktop"))
+            using (NX10Runtime rtDesktop = CreateRuntime(desktopClock, desktopHttp, desktopCoord, new FakeTouchSource(), subDir: "rule4_desktop"))
             {
                 desktopHttp.EnqueueJson(200L, MakeSessionStartJson("ses-r4d", baseUtcMs, batchLengthS: 10u));
-                Assert.IsTrue(rtDesktop.StartSession(AsparagusEnvironment.Staging, "stage-key"));
+                Assert.IsTrue(rtDesktop.StartSession(NX10Environment.Staging, "stage-key"));
 
                 desktopClock.SteadyTimeUs = 10000000L;
                 desktopClock.UnityTimeUs = 10100000L;
@@ -723,22 +723,22 @@ namespace Asparagus.Sdk.Tests
             Assert.IsTrue(SessionJsonCodec.TrySerializeSessionStartRequest(whitespaceReq, out string wsJson, out string wsErr), wsErr);
             StringAssert.Contains("\"app_version\":\" 1.2.0-rc1 \"", wsJson);
 
-            // 2. AsparagusRuntime preserves whitespace appVersion verbatim, falls back to "0.0.0" if provider returns "", even in demo=true
+            // 2. NX10Runtime preserves whitespace appVersion verbatim, falls back to "0.0.0" if provider returns "", even in demo=true
             long baseUtcMs = 1794736860000L;
             FakeClock clock = new FakeClock { SteadyTimeUs = 0L, UnityTimeUs = 100000L, WallUtcMs = baseUtcMs };
             MockHttpTransport http = new MockHttpTransport();
             CustomDeviceMetadataProvider metaProvider = new CustomDeviceMetadataProvider { FixedAppVersion = string.Empty };
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, new FakeMotionSource(), new FakeTouchSource(), metaProvider, subDir: "dec162_193"))
+            using (NX10Runtime rt = CreateRuntime(clock, http, new FakeMotionSource(), new FakeTouchSource(), metaProvider, subDir: "dec162_193"))
             {
                 // Empty provider appVersion + demo=true -> auto-falls back to "0.0.0"
                 http.EnqueueJson(200L, MakeSessionStartJson("ses-demo", baseUtcMs));
-                Assert.IsTrue(rt.StartSession(AsparagusEnvironment.Staging, "stage-key", demo: true));
+                Assert.IsTrue(rt.StartSession(NX10Environment.Staging, "stage-key", demo: true));
                 StringAssert.Contains("\"app_version\":\"0.0.0\"", System.Text.Encoding.UTF8.GetString(http.Calls[0].BodyCopy));
 
                 // Explicit untrimmed whitespace appVersion -> preserved verbatim
                 http.EnqueueJson(200L, MakeSessionStartJson("ses-300", baseUtcMs));
-                Assert.IsTrue(rt.StartSession(AsparagusEnvironment.Staging, "stage-key", appVersion: " 1.2.0-rc1 "));
+                Assert.IsTrue(rt.StartSession(NX10Environment.Staging, "stage-key", appVersion: " 1.2.0-rc1 "));
                 StringAssert.Contains("\"app_version\":\" 1.2.0-rc1 \"", System.Text.Encoding.UTF8.GetString(http.Calls[1].BodyCopy));
 
                 // Pause 300s exact -> continues same session (default new_session_after_s = 300)

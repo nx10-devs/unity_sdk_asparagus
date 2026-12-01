@@ -1,33 +1,33 @@
 #if UNITY_5_3_OR_NEWER
 using UnityEngine;
 
-namespace Asparagus.Sdk
+namespace NX10
 {
     /// <summary>
     /// Central Unity <see cref="ScriptableObject"/> configuration loaded from
-    /// <c>Assets/NX10/Resources/AsparagusConfig.asset</c> by <see cref="AsparagusSDK.StartSession()"/>.
-    /// Create or open it via <b>Tools -&gt; Asparagus SDK -&gt; Configuration</b>.
+    /// <c>Assets/NX10/Resources/NX10Config.asset</c> by <see cref="NX10SDK.StartSession()"/>.
+    /// Create or open it via <b>Tools -&gt; NX10 SDK -&gt; Configuration</b>.
     /// </summary>
-    [CreateAssetMenu(fileName = "AsparagusConfig", menuName = "Asparagus SDK/Configuration")]
-    public sealed class AsparagusConfig : ScriptableObject
+    [CreateAssetMenu(fileName = "NX10Config", menuName = "NX10 SDK/Configuration")]
+    public sealed class NX10Config : ScriptableObject
     {
-        public const string ResourceName = "AsparagusConfig";
+        public const string ResourceName = "NX10Config";
         public const string DefaultAssetFolder = "Assets/NX10/Resources";
-        public const string DefaultAssetPath = "Assets/NX10/Resources/AsparagusConfig.asset";
-        public const string LegacyAssetPath = "Assets/Resources/AsparagusConfig.asset";
+        public const string DefaultAssetPath = "Assets/NX10/Resources/NX10Config.asset";
+        public const string LegacyRootAssetPath = "Assets/Resources/NX10Config.asset";
 
         [Header("Environment Selection")]
         [Tooltip("Automatic routes per build context (Unity Editor, Development Builds, Release Builds).")]
-        [SerializeField] private AsparagusEnvironmentMode _environmentMode = AsparagusEnvironmentMode.Automatic;
+        [SerializeField] private NX10EnvironmentMode _environmentMode = NX10EnvironmentMode.Automatic;
 
         [Tooltip("Target environment when running inside the Unity Editor (used when Environment Mode is Automatic).")]
-        [SerializeField] private AsparagusEnvironment _editorEnvironment = AsparagusEnvironment.Staging;
+        [SerializeField] private NX10Environment _editorEnvironment = NX10Environment.Staging;
 
         [Tooltip("Target environment in Development player builds (used when Environment Mode is Automatic).")]
-        [SerializeField] private AsparagusEnvironment _developmentBuildEnvironment = AsparagusEnvironment.Staging;
+        [SerializeField] private NX10Environment _developmentBuildEnvironment = NX10Environment.Staging;
 
         [Tooltip("Target environment in non-development Release player builds (used when Environment Mode is Automatic).")]
-        [SerializeField] private AsparagusEnvironment _releaseBuildEnvironment = AsparagusEnvironment.Production;
+        [SerializeField] private NX10Environment _releaseBuildEnvironment = NX10Environment.Production;
 
         [Header("Deployment API Keys")]
         [Tooltip("API key used when the active environment resolves to Staging (https://control-plane.affectstack-stage.com).")]
@@ -41,28 +41,28 @@ namespace Asparagus.Sdk
         [SerializeField] private bool _demoMode = false;
 
         [Header("Developer Console Logging")]
-        [Tooltip("Controls [Asparagus SDK] console logs in Editor and Development builds.")]
-        [SerializeField] private AsparagusLogLevel _developerLogLevel = AsparagusLogLevel.Warnings;
+        [Tooltip("Controls [NX10 SDK] console logs in Editor and Development builds.")]
+        [SerializeField] private NX10LogLevel _developerLogLevel = NX10LogLevel.Warnings;
 
         [Tooltip("When false (default), developer console logs are suppressed in Release player builds.")]
         [SerializeField] private bool _logInReleaseBuilds = false;
 
-        public AsparagusEnvironmentMode EnvironmentMode
+        public NX10EnvironmentMode EnvironmentMode
         {
             get { return _environmentMode; }
         }
 
-        public AsparagusEnvironment EditorEnvironment
+        public NX10Environment EditorEnvironment
         {
             get { return _editorEnvironment; }
         }
 
-        public AsparagusEnvironment DevelopmentBuildEnvironment
+        public NX10Environment DevelopmentBuildEnvironment
         {
             get { return _developmentBuildEnvironment; }
         }
 
-        public AsparagusEnvironment ReleaseBuildEnvironment
+        public NX10Environment ReleaseBuildEnvironment
         {
             get { return _releaseBuildEnvironment; }
         }
@@ -82,7 +82,7 @@ namespace Asparagus.Sdk
             get { return _demoMode; }
         }
 
-        public AsparagusLogLevel DeveloperLogLevel
+        public NX10LogLevel DeveloperLogLevel
         {
             get { return _developerLogLevel; }
         }
@@ -92,9 +92,9 @@ namespace Asparagus.Sdk
             get { return _logInReleaseBuilds; }
         }
 
-        public AsparagusConfiguration ToConfiguration()
+        public NX10Configuration ToConfiguration()
         {
-            return new AsparagusConfiguration
+            return new NX10Configuration
             {
                 EnvironmentMode = _environmentMode,
                 EditorEnvironment = _editorEnvironment,
@@ -108,11 +108,11 @@ namespace Asparagus.Sdk
             };
         }
 
-        public static AsparagusConfig LoadFromResources()
+        public static NX10Config LoadFromResources()
         {
             try
             {
-                return Resources.Load<AsparagusConfig>(ResourceName);
+                return Resources.Load<NX10Config>(ResourceName);
             }
             catch
             {

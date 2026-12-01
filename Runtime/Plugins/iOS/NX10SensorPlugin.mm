@@ -123,7 +123,7 @@ void EnsureInitializedLocked() {
 
     g_motionManager = [[CMMotionManager alloc] init];
     g_motionQueue = [[NSOperationQueue alloc] init];
-    g_motionQueue.name = @"com.asparagus.sdk.motion";
+    g_motionQueue.name = @"com.nx10.sdk.sensors";
     g_motionQueue.maxConcurrentOperationCount = 1;
     g_motionQueue.qualityOfService = NSQualityOfServiceUserInteractive;
 
@@ -203,7 +203,7 @@ void StopSensorLocked(int32_t sensorId) {
 
 extern "C" {
 
-bool AsparagusIos_IsAvailable(void) {
+bool nx10_sensor_is_available(void) {
     @try {
         try {
             std::lock_guard<std::mutex> lock(g_mutex);
@@ -219,7 +219,7 @@ bool AsparagusIos_IsAvailable(void) {
     }
 }
 
-bool AsparagusIos_HasSensor(int32_t sensorId) {
+bool nx10_sensor_has_sensor(int32_t sensorId) {
     @try {
         try {
             std::lock_guard<std::mutex> lock(g_mutex);
@@ -250,7 +250,7 @@ bool AsparagusIos_HasSensor(int32_t sensorId) {
     }
 }
 
-int32_t AsparagusIos_StartSensor(int32_t sensorId, int32_t requestedHz, int32_t bufferSeconds) {
+int32_t nx10_sensor_start(int32_t sensorId, int32_t requestedHz, int32_t bufferSeconds) {
     @try {
         try {
             int32_t idx = sensorId - 1;
@@ -389,7 +389,7 @@ int32_t AsparagusIos_StartSensor(int32_t sensorId, int32_t requestedHz, int32_t 
     }
 }
 
-void AsparagusIos_StopSensor(int32_t sensorId) {
+void nx10_sensor_stop(int32_t sensorId) {
     @try {
         try {
             std::lock_guard<std::mutex> lock(g_mutex);
@@ -402,7 +402,7 @@ void AsparagusIos_StopSensor(int32_t sensorId) {
     }
 }
 
-void AsparagusIos_StopAll(void) {
+void nx10_sensor_stop_all(void) {
     @try {
         try {
             g_unityPaused.store(false, std::memory_order_relaxed);
@@ -418,7 +418,7 @@ void AsparagusIos_StopAll(void) {
     }
 }
 
-void AsparagusIos_SetUnityPaused(bool paused, int32_t bufferSeconds) {
+void nx10_sensor_set_unity_paused(bool paused, int32_t bufferSeconds) {
     @try {
         try {
             g_pauseBufferSeconds.store(bufferSeconds < 0 ? 0 : bufferSeconds);
@@ -431,7 +431,7 @@ void AsparagusIos_SetUnityPaused(bool paused, int32_t bufferSeconds) {
     }
 }
 
-int64_t AsparagusIos_GetSensorClockUs(void) {
+int64_t nx10_sensor_get_clock_us(void) {
     @try {
         try {
             NSTimeInterval uptimeSec = [[NSProcessInfo processInfo] systemUptime];
@@ -446,7 +446,7 @@ int64_t AsparagusIos_GetSensorClockUs(void) {
     }
 }
 
-int32_t AsparagusIos_DrainPackedSamples(int64_t* outPackedBuffer, int32_t maxSamples) {
+int32_t nx10_sensor_drain(int64_t* outPackedBuffer, int32_t maxSamples) {
     @try {
         try {
             if (outPackedBuffer == nullptr || maxSamples <= 0) {
@@ -498,7 +498,7 @@ int32_t AsparagusIos_DrainPackedSamples(int64_t* outPackedBuffer, int32_t maxSam
     }
 }
 
-bool AsparagusIos_ConsumeOverflow(int32_t sensorId, int64_t* outStartUs, int64_t* outEndUs) {
+bool nx10_sensor_consume_overflow(int32_t sensorId, int64_t* outStartUs, int64_t* outEndUs) {
     @try {
         try {
             int32_t idx = sensorId - 1;
@@ -528,7 +528,7 @@ bool AsparagusIos_ConsumeOverflow(int32_t sensorId, int64_t* outStartUs, int64_t
     }
 }
 
-int32_t AsparagusIos_ConsumeErrorCount(void) {
+int32_t nx10_sensor_consume_error_count(void) {
     @try {
         try {
             return g_errorCount.exchange(0);
@@ -540,7 +540,7 @@ int32_t AsparagusIos_ConsumeErrorCount(void) {
     }
 }
 
-float AsparagusIos_GetScreenBrightness(void) {
+float nx10_sensor_get_screen_brightness(void) {
     @try {
         try {
             if (![NSThread isMainThread]) {
@@ -563,7 +563,7 @@ float AsparagusIos_GetScreenBrightness(void) {
     }
 }
 
-int32_t AsparagusIos_GetScreenLockedState(void) {
+int32_t nx10_sensor_is_screen_locked(void) {
     @try {
         try {
             int32_t cached = g_screenLockedState.load();

@@ -1,7 +1,7 @@
 using System;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Time
+namespace NX10.Internal.Time
 {
     public enum SessionResumeResult : byte
     {
@@ -10,7 +10,7 @@ namespace Asparagus.Sdk.Internal.Time
     }
 
     /// <summary>
-    /// Implements the asparagus session clock (Decision 78 &amp; Decision 148):
+    /// Implements the nx10 session clock (Decision 78 &amp; Decision 148):
     /// anchored at session start from <c>server_utc_ms</c>, carried forward purely by the steady monotonic clock,
     /// stepped forward only in whole seconds after a background return if the steady clock lagged wall time,
     /// and triggering a new session if away longer than <c>new_session_after_s</c>.

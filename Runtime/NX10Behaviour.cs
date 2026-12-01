@@ -1,23 +1,23 @@
 #if UNITY_5_3_OR_NEWER
-using Asparagus.Sdk.Internal.Runtime;
+using NX10.Internal.Runtime;
 using UnityEngine;
 
-namespace Asparagus.Sdk
+namespace NX10
 {
     /// <summary>
     /// Auto-bootstrapped hidden <see cref="MonoBehaviour"/> host attached to a <c>DontDestroyOnLoad</c>
-    /// GameObject (<c>"[AsparagusSDK]"</c>). Studios never need to add this component to scenes or prefabs.
+    /// GameObject (<c>"[NX10SDK]"</c>). Studios never need to add this component to scenes or prefabs.
     /// Every Unity lifecycle callback is strictly wrapped in <c>try/catch</c>.
     /// </summary>
     [DisallowMultipleComponent]
-    internal sealed class AsparagusBehaviour : MonoBehaviour
+    internal sealed class NX10Behaviour : MonoBehaviour
     {
-        private const string HostObjectName = "[AsparagusSDK]";
-        private static AsparagusBehaviour _instance;
+        private const string HostObjectName = "[NX10SDK]";
+        private static NX10Behaviour _instance;
 
-        internal AsparagusRuntime Runtime { get; private set; }
+        internal NX10Runtime Runtime { get; private set; }
 
-        internal static AsparagusBehaviour EnsureCreated(AsparagusRuntime runtime)
+        internal static NX10Behaviour EnsureCreated(NX10Runtime runtime)
         {
             try
             {
@@ -33,7 +33,7 @@ namespace Asparagus.Sdk
                 GameObject go = new GameObject(HostObjectName);
                 go.hideFlags = HideFlags.HideInHierarchy;
                 DontDestroyOnLoad(go);
-                AsparagusBehaviour host = go.AddComponent<AsparagusBehaviour>();
+                NX10Behaviour host = go.AddComponent<NX10Behaviour>();
                 host.Runtime = runtime;
                 _instance = host;
                 return host;
@@ -44,7 +44,7 @@ namespace Asparagus.Sdk
             }
         }
 
-        internal static void ClearInstanceIfMatches(AsparagusBehaviour host)
+        internal static void ClearInstanceIfMatches(NX10Behaviour host)
         {
             if (_instance == host)
             {
@@ -56,7 +56,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = Runtime;
+                NX10Runtime rt = Runtime;
                 if (rt != null && !rt.IsShutdown)
                 {
                     rt.Tick();
@@ -72,7 +72,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = Runtime;
+                NX10Runtime rt = Runtime;
                 if (rt != null && !rt.IsShutdown)
                 {
                     rt.OnApplicationPause(pauseStatus);
@@ -87,7 +87,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = Runtime;
+                NX10Runtime rt = Runtime;
                 if (rt != null && !rt.IsShutdown)
                 {
                     rt.OnApplicationFocus(hasFocus);
@@ -102,7 +102,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = Runtime;
+                NX10Runtime rt = Runtime;
                 if (rt != null && !rt.IsShutdown)
                 {
                     rt.OnApplicationQuit();
@@ -117,7 +117,7 @@ namespace Asparagus.Sdk
         {
             try
             {
-                AsparagusRuntime rt = Runtime;
+                NX10Runtime rt = Runtime;
                 Runtime = null;
                 ClearInstanceIfMatches(this);
                 if (rt != null && !rt.IsShutdown)

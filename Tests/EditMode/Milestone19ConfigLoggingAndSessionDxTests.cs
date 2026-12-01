@@ -3,17 +3,17 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using Asparagus.Sdk;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Capture;
-using Asparagus.Sdk.Internal.Inference;
-using Asparagus.Sdk.Internal.Network;
-using Asparagus.Sdk.Internal.Runtime;
-using Asparagus.Sdk.Internal.Time;
-using Asparagus.Sdk.Internal.Tracking;
+using NX10;
+using NX10.Contracts;
+using NX10.Internal.Capture;
+using NX10.Internal.Inference;
+using NX10.Internal.Network;
+using NX10.Internal.Runtime;
+using NX10.Internal.Time;
+using NX10.Internal.Tracking;
 using NUnit.Framework;
 
-namespace Asparagus.Sdk.Tests
+namespace NX10.Tests
 {
     [TestFixture]
     public sealed class Milestone19ConfigLoggingAndSessionDxTests
@@ -23,15 +23,15 @@ namespace Asparagus.Sdk.Tests
         [SetUp]
         public void SetUp()
         {
-            _tempDir = Path.Combine(Path.GetTempPath(), "asparagus_m19_test_" + Guid.NewGuid().ToString("N"));
+            _tempDir = Path.Combine(Path.GetTempPath(), "nx10_m19_test_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tempDir);
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
         }
 
         [TearDown]
         public void TearDown()
         {
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
             try
             {
                 if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))
@@ -52,60 +52,60 @@ namespace Asparagus.Sdk.Tests
         public void ThreeContextBuildRouting_ResolvesIndependently_AndHonorsExplicitOverrides()
         {
             // Defaults under Automatic: Editor=Staging, Dev=Staging, Release=Production
-            AsparagusConfiguration defaults = new AsparagusConfiguration
+            NX10Configuration defaults = new NX10Configuration
             {
                 StagingApiKey = "stage-k",
                 ProductionApiKey = "prod-k"
             };
-            Assert.AreEqual(AsparagusEnvironment.Staging, defaults.ResolveEnvironment(AsparagusBuildContext.UnityEditor));
-            Assert.AreEqual(AsparagusEnvironment.Staging, defaults.ResolveEnvironment(AsparagusBuildContext.DevelopmentBuild));
-            Assert.AreEqual(AsparagusEnvironment.Production, defaults.ResolveEnvironment(AsparagusBuildContext.ReleaseBuild));
-            Assert.AreEqual("stage-k", defaults.ResolveApiKey(AsparagusBuildContext.UnityEditor));
-            Assert.AreEqual("stage-k", defaults.ResolveApiKey(AsparagusBuildContext.DevelopmentBuild));
-            Assert.AreEqual("prod-k", defaults.ResolveApiKey(AsparagusBuildContext.ReleaseBuild));
+            Assert.AreEqual(NX10Environment.Staging, defaults.ResolveEnvironment(NX10BuildContext.UnityEditor));
+            Assert.AreEqual(NX10Environment.Staging, defaults.ResolveEnvironment(NX10BuildContext.DevelopmentBuild));
+            Assert.AreEqual(NX10Environment.Production, defaults.ResolveEnvironment(NX10BuildContext.ReleaseBuild));
+            Assert.AreEqual("stage-k", defaults.ResolveApiKey(NX10BuildContext.UnityEditor));
+            Assert.AreEqual("stage-k", defaults.ResolveApiKey(NX10BuildContext.DevelopmentBuild));
+            Assert.AreEqual("prod-k", defaults.ResolveApiKey(NX10BuildContext.ReleaseBuild));
 
             // Custom 3-context routing (e.g. QA phone Release build -> Staging, Dev -> Production!)
-            AsparagusConfiguration custom = new AsparagusConfiguration
+            NX10Configuration custom = new NX10Configuration
             {
-                EnvironmentMode = AsparagusEnvironmentMode.Automatic,
-                EditorEnvironment = AsparagusEnvironment.Staging,
-                DevelopmentBuildEnvironment = AsparagusEnvironment.Production,
-                ReleaseBuildEnvironment = AsparagusEnvironment.Staging,
+                EnvironmentMode = NX10EnvironmentMode.Automatic,
+                EditorEnvironment = NX10Environment.Staging,
+                DevelopmentBuildEnvironment = NX10Environment.Production,
+                ReleaseBuildEnvironment = NX10Environment.Staging,
                 StagingApiKey = "qa-stage-key",
                 ProductionApiKey = "dev-prod-key",
-                DeveloperLogLevel = AsparagusLogLevel.Verbose,
+                DeveloperLogLevel = NX10LogLevel.Verbose,
                 LogInReleaseBuilds = true
             };
 
-            AsparagusConfiguration cloned = custom.Clone();
-            Assert.AreEqual(AsparagusEnvironment.Staging, cloned.ResolveEnvironment(isEditor: true, isDevelopmentBuild: false));
-            Assert.AreEqual(AsparagusEnvironment.Production, cloned.ResolveEnvironment(isEditor: false, isDevelopmentBuild: true));
-            Assert.AreEqual(AsparagusEnvironment.Staging, cloned.ResolveEnvironment(isEditor: false, isDevelopmentBuild: false));
-            Assert.AreEqual(AsparagusEndpoints.StagingControlPlaneBaseUrl, cloned.ResolveControlPlaneBaseUrl(AsparagusBuildContext.ReleaseBuild));
-            Assert.AreEqual(AsparagusEndpoints.ProductionControlPlaneBaseUrl, cloned.ResolveControlPlaneBaseUrl(AsparagusBuildContext.DevelopmentBuild));
-            Assert.AreEqual("qa-stage-key", cloned.ResolveApiKey(AsparagusBuildContext.ReleaseBuild));
-            Assert.AreEqual("dev-prod-key", cloned.ResolveApiKey(AsparagusBuildContext.DevelopmentBuild));
-            Assert.AreEqual(AsparagusLogLevel.Verbose, cloned.DeveloperLogLevel);
+            NX10Configuration cloned = custom.Clone();
+            Assert.AreEqual(NX10Environment.Staging, cloned.ResolveEnvironment(isEditor: true, isDevelopmentBuild: false));
+            Assert.AreEqual(NX10Environment.Production, cloned.ResolveEnvironment(isEditor: false, isDevelopmentBuild: true));
+            Assert.AreEqual(NX10Environment.Staging, cloned.ResolveEnvironment(isEditor: false, isDevelopmentBuild: false));
+            Assert.AreEqual(NX10Endpoints.StagingControlPlaneBaseUrl, cloned.ResolveControlPlaneBaseUrl(NX10BuildContext.ReleaseBuild));
+            Assert.AreEqual(NX10Endpoints.ProductionControlPlaneBaseUrl, cloned.ResolveControlPlaneBaseUrl(NX10BuildContext.DevelopmentBuild));
+            Assert.AreEqual("qa-stage-key", cloned.ResolveApiKey(NX10BuildContext.ReleaseBuild));
+            Assert.AreEqual("dev-prod-key", cloned.ResolveApiKey(NX10BuildContext.DevelopmentBuild));
+            Assert.AreEqual(NX10LogLevel.Verbose, cloned.DeveloperLogLevel);
             Assert.IsTrue(cloned.LogInReleaseBuilds);
 
             // Explicit EnvironmentMode overrides all 3 contexts
-            cloned.EnvironmentMode = AsparagusEnvironmentMode.Production;
-            Assert.AreEqual(AsparagusEnvironment.Production, cloned.ResolveEnvironment(AsparagusBuildContext.UnityEditor));
-            Assert.AreEqual(AsparagusEnvironment.Production, cloned.ResolveEnvironment(AsparagusBuildContext.DevelopmentBuild));
-            Assert.AreEqual(AsparagusEnvironment.Production, cloned.ResolveEnvironment(AsparagusBuildContext.ReleaseBuild));
+            cloned.EnvironmentMode = NX10EnvironmentMode.Production;
+            Assert.AreEqual(NX10Environment.Production, cloned.ResolveEnvironment(NX10BuildContext.UnityEditor));
+            Assert.AreEqual(NX10Environment.Production, cloned.ResolveEnvironment(NX10BuildContext.DevelopmentBuild));
+            Assert.AreEqual(NX10Environment.Production, cloned.ResolveEnvironment(NX10BuildContext.ReleaseBuild));
 
-            cloned.EnvironmentMode = AsparagusEnvironmentMode.Staging;
-            Assert.AreEqual(AsparagusEnvironment.Staging, cloned.ResolveEnvironment(AsparagusBuildContext.ReleaseBuild));
+            cloned.EnvironmentMode = NX10EnvironmentMode.Staging;
+            Assert.AreEqual(NX10Environment.Staging, cloned.ResolveEnvironment(NX10BuildContext.ReleaseBuild));
 
             // Runtime honors BuildContextOverride end-to-end
             FakeClock clock = new FakeClock();
             MockHttpTransport http = new MockHttpTransport();
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, buildContext: AsparagusBuildContext.ReleaseBuild, config: custom))
+            using (NX10Runtime rt = CreateRuntime(clock, http, buildContext: NX10BuildContext.ReleaseBuild, config: custom))
             {
                 http.EnqueueJson(200L, MakeSessionJson("ses-qa-rel", clock.WallUtcMs));
                 Assert.IsTrue(rt.StartSession());
                 Assert.AreEqual(1, http.Calls.Count);
-                StringAssert.StartsWith(AsparagusEndpoints.StagingControlPlaneBaseUrl, http.Calls[0].Spec.Url);
+                StringAssert.StartsWith(NX10Endpoints.StagingControlPlaneBaseUrl, http.Calls[0].Spec.Url);
             }
         }
 
@@ -122,15 +122,15 @@ namespace Asparagus.Sdk.Tests
             RecordingLogger logger = new RecordingLogger();
             FakeClock clock = new FakeClock();
             MockHttpTransport http = new MockHttpTransport();
-            AsparagusConfiguration cfg = new AsparagusConfiguration
+            NX10Configuration cfg = new NX10Configuration
             {
-                EnvironmentMode = AsparagusEnvironmentMode.Staging,
+                EnvironmentMode = NX10EnvironmentMode.Staging,
                 StagingApiKey = string.Empty,
-                DeveloperLogLevel = AsparagusLogLevel.Warnings,
+                DeveloperLogLevel = NX10LogLevel.Warnings,
                 LogInReleaseBuilds = false
             };
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, buildContext: AsparagusBuildContext.UnityEditor, config: cfg, logger: logger))
+            using (NX10Runtime rt = CreateRuntime(clock, http, buildContext: NX10BuildContext.UnityEditor, config: cfg, logger: logger))
             {
                 // Missing API key -> warning
                 Assert.IsFalse(rt.StartSession());
@@ -150,7 +150,7 @@ namespace Asparagus.Sdk.Tests
                 Assert.IsTrue(rt.StartSession());
                 Assert.AreEqual(0, logger.Infos.Count);
 
-                cfg.DeveloperLogLevel = AsparagusLogLevel.Verbose;
+                cfg.DeveloperLogLevel = NX10LogLevel.Verbose;
                 rt.Configure(cfg);
                 http.EnqueueJson(200L, MakeSessionJson("ses-verbose", clock.WallUtcMs, batchEndpoint: "https://intake.stage/batches"));
                 Assert.IsTrue(rt.StartSession());
@@ -164,7 +164,7 @@ namespace Asparagus.Sdk.Tests
 
                 // HTTP 401 refusal -> warning (and secret API key NEVER appears in any log!)
                 http.EnqueueJson(401L, "{\"status\":\"error\"}");
-                rt.StartSession(AsparagusEnvironment.Staging, secretKey);
+                rt.StartSession(NX10Environment.Staging, secretKey);
                 Assert.AreEqual(4, logger.Warnings.Count);
                 StringAssert.Contains("HTTP 401", logger.Warnings[3]);
 
@@ -184,10 +184,10 @@ namespace Asparagus.Sdk.Tests
                 }
             }
 
-            // 2b. AsparagusLogLevel.None suppresses everything
+            // 2b. NX10LogLevel.None suppresses everything
             RecordingLogger noneLogger = new RecordingLogger();
-            AsparagusConfiguration noneCfg = new AsparagusConfiguration { DeveloperLogLevel = AsparagusLogLevel.None };
-            using (AsparagusRuntime rtNone = CreateRuntime(new FakeClock(), new MockHttpTransport(), buildContext: AsparagusBuildContext.UnityEditor, config: noneCfg, logger: noneLogger))
+            NX10Configuration noneCfg = new NX10Configuration { DeveloperLogLevel = NX10LogLevel.None };
+            using (NX10Runtime rtNone = CreateRuntime(new FakeClock(), new MockHttpTransport(), buildContext: NX10BuildContext.UnityEditor, config: noneCfg, logger: noneLogger))
             {
                 Assert.IsFalse(rtNone.StartSession());
                 Assert.AreEqual(0, noneLogger.Warnings.Count);
@@ -196,12 +196,12 @@ namespace Asparagus.Sdk.Tests
 
             // 2c. ReleaseBuild suppresses logs when LogInReleaseBuilds == false, emits when true
             RecordingLogger relLogger = new RecordingLogger();
-            AsparagusConfiguration relCfg = new AsparagusConfiguration
+            NX10Configuration relCfg = new NX10Configuration
             {
-                DeveloperLogLevel = AsparagusLogLevel.Verbose,
+                DeveloperLogLevel = NX10LogLevel.Verbose,
                 LogInReleaseBuilds = false
             };
-            using (AsparagusRuntime rtRel = CreateRuntime(new FakeClock(), new MockHttpTransport(), buildContext: AsparagusBuildContext.ReleaseBuild, config: relCfg, logger: relLogger))
+            using (NX10Runtime rtRel = CreateRuntime(new FakeClock(), new MockHttpTransport(), buildContext: NX10BuildContext.ReleaseBuild, config: relCfg, logger: relLogger))
             {
                 Assert.IsFalse(rtRel.StartSession());
                 Assert.AreEqual(0, relLogger.Warnings.Count, "Release builds must suppress console logs by default.");
@@ -214,7 +214,7 @@ namespace Asparagus.Sdk.Tests
         }
 
         // ====================================================================
-        // 3. SessionStartResult Callbacks & Rich AsparagusStatusSnapshot
+        // 3. SessionStartResult Callbacks & Rich NX10StatusSnapshot
         // ====================================================================
 
         [Test]
@@ -222,13 +222,13 @@ namespace Asparagus.Sdk.Tests
         {
             FakeClock clock = new FakeClock();
             MockHttpTransport http = new MockHttpTransport();
-            AsparagusConfiguration cfg = new AsparagusConfiguration
+            NX10Configuration cfg = new NX10Configuration
             {
-                EnvironmentMode = AsparagusEnvironmentMode.Staging,
+                EnvironmentMode = NX10EnvironmentMode.Staging,
                 StagingApiKey = string.Empty
             };
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, buildContext: AsparagusBuildContext.UnityEditor, config: cfg))
+            using (NX10Runtime rt = CreateRuntime(clock, http, buildContext: NX10BuildContext.UnityEditor, config: cfg))
             {
                 // 3a. Missing API key -> synchronous callback with Succeeded=false, StatusCode=0
                 int cbCount = 0;
@@ -254,9 +254,9 @@ namespace Asparagus.Sdk.Tests
                 Assert.AreEqual(200L, lastRes.StatusCode);
                 Assert.AreEqual("ses-ok", lastRes.SessionId);
                 Assert.AreEqual("stage-default", lastRes.SettingsLabel);
-                Assert.AreEqual(AsparagusEnvironment.Staging, lastRes.Environment);
+                Assert.AreEqual(NX10Environment.Staging, lastRes.Environment);
 
-                AsparagusStatusSnapshot snapOk = rt.GetStatusSnapshot();
+                NX10StatusSnapshot snapOk = rt.GetStatusSnapshot();
                 Assert.IsTrue(snapOk.HasActiveSession);
                 Assert.IsTrue(snapOk.HasBatchEndpoint);
                 Assert.IsTrue(snapOk.IsCollecting);
@@ -265,14 +265,14 @@ namespace Asparagus.Sdk.Tests
                 // 3c. 200 OK with empty batch_endpoint (W7-13 collection switch off) -> HasActiveSession=true, HasBatchEndpoint=false
                 cbCount = 0;
                 http.EnqueueJson(200L, MakeSessionJson("ses-no-upload", clock.WallUtcMs, batchEndpoint: "", settingsLabel: "off-switch"));
-                Assert.IsTrue(rt.StartSession(AsparagusEnvironment.Staging, "valid-key", r => { cbCount++; lastRes = r; }));
+                Assert.IsTrue(rt.StartSession(NX10Environment.Staging, "valid-key", r => { cbCount++; lastRes = r; }));
                 Assert.AreEqual(1, cbCount);
                 Assert.IsTrue(lastRes.Succeeded);
                 Assert.IsFalse(lastRes.IsCollecting);
                 Assert.AreEqual(200L, lastRes.StatusCode);
                 Assert.AreEqual("ses-no-upload", lastRes.SessionId);
 
-                AsparagusStatusSnapshot snapNoUpload = rt.GetStatusSnapshot();
+                NX10StatusSnapshot snapNoUpload = rt.GetStatusSnapshot();
                 Assert.IsTrue(snapNoUpload.HasActiveSession, "200 OK with empty batch_endpoint must report HasActiveSession=true.");
                 Assert.IsFalse(snapNoUpload.HasBatchEndpoint);
                 Assert.IsFalse(snapNoUpload.IsCollecting);
@@ -318,7 +318,7 @@ namespace Asparagus.Sdk.Tests
             MockHttpTransport http = new MockHttpTransport();
             FakeModelRunner runner = new FakeModelRunner { FixedScore = 0.72 };
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http, modelRunner: runner))
+            using (NX10Runtime rt = CreateRuntime(clock, http, modelRunner: runner))
             {
                 // Before session -> false (NotPermitted)
                 Assert.IsFalse(rt.ShouldShowAd());
@@ -327,7 +327,7 @@ namespace Asparagus.Sdk.Tests
 
                 // Switch on, no model URL -> false (NotYetDownloaded)
                 http.EnqueueJson(200L, MakeSessionJson("ses-inf-nomodel", clock.WallUtcMs, inferenceAdPropensity: true, modelUrl: null));
-                rt.StartSession(AsparagusEnvironment.Staging, "key");
+                rt.StartSession(NX10Environment.Staging, "key");
                 Assert.IsFalse(rt.ShouldShowAd());
                 Assert.IsFalse(rt.ShouldShowAd(0.1, out AdPropensityResult r1));
                 Assert.AreEqual(AdPropensityStatus.NotYetDownloaded, r1.Status);
@@ -335,7 +335,7 @@ namespace Asparagus.Sdk.Tests
                 // Switch on + model URL -> downloads & loads -> cutoff comparison works cleanly
                 http.EnqueueJson(200L, MakeSessionJson("ses-inf-ready", clock.WallUtcMs, inferenceAdPropensity: true, modelUrl: "https://cdn.stage/m.sentis"));
                 http.EnqueueResponse(200L, new byte[] { 1, 2, 3, 4 });
-                rt.StartSession(AsparagusEnvironment.Staging, "key");
+                rt.StartSession(NX10Environment.Staging, "key");
 
                 Assert.IsTrue(rt.ShouldShowAd());
                 Assert.IsTrue(rt.ShouldShowAd(0.72));
@@ -355,7 +355,7 @@ namespace Asparagus.Sdk.Tests
             FakeClock clock = new FakeClock { WallUtcMs = 1794736860123L };
             MockHttpTransport http = new MockHttpTransport();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http))
+            using (NX10Runtime rt = CreateRuntime(clock, http))
             {
                 string sessionJson = @"{
                     ""status"": ""success"",
@@ -376,7 +376,7 @@ namespace Asparagus.Sdk.Tests
                 }";
 
                 http.EnqueueJson(200L, sessionJson);
-                Assert.IsTrue(rt.StartSession(AsparagusEnvironment.Staging, "key"));
+                Assert.IsTrue(rt.StartSession(NX10Environment.Staging, "key"));
 
                 // Access request with dryRun: false -> nested data.requestUrl extracted
                 bool accOk = false;
@@ -443,15 +443,15 @@ namespace Asparagus.Sdk.Tests
         // Helpers
         // ====================================================================
 
-        private AsparagusRuntime CreateRuntime(
+        private NX10Runtime CreateRuntime(
             FakeClock clock,
             MockHttpTransport http,
-            AsparagusBuildContext buildContext = AsparagusBuildContext.UnityEditor,
-            AsparagusConfiguration config = null,
-            IAsparagusLogger logger = null,
+            NX10BuildContext buildContext = NX10BuildContext.UnityEditor,
+            NX10Configuration config = null,
+            INX10Logger logger = null,
             IAdPropensityModelRunner modelRunner = null)
         {
-            return new AsparagusRuntime(new AsparagusRuntimeOptions
+            return new NX10Runtime(new NX10RuntimeOptions
             {
                 SdkVersion = new SdkVersion(1, 3, 0),
                 StorageBaseDirectory = _tempDir,
@@ -463,7 +463,7 @@ namespace Asparagus.Sdk.Tests
                 SystemStateProvider = new FakeSystemStateProvider(),
                 DeviceMetadataProvider = new FakeDeviceMetadataProvider(),
                 RetryPolicy = new RetryBackoffPolicy(() => 0.0),
-                Configuration = config ?? new AsparagusConfiguration(),
+                Configuration = config ?? new NX10Configuration(),
                 BuildContextOverride = buildContext,
                 Logger = logger ?? new RecordingLogger(),
                 ModelRunner = modelRunner ?? new FakeModelRunner(),
@@ -507,7 +507,7 @@ namespace Asparagus.Sdk.Tests
                 + "}";
         }
 
-        private sealed class RecordingLogger : IAsparagusLogger
+        private sealed class RecordingLogger : INX10Logger
         {
             public readonly List<string> Warnings = new List<string>();
             public readonly List<string> Infos = new List<string>();

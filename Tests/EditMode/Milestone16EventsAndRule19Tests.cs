@@ -5,18 +5,18 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
-using Asparagus.Sdk;
-using Asparagus.Sdk.Contracts;
-using Asparagus.Sdk.Internal.Capture;
-using Asparagus.Sdk.Internal.Encoding;
-using Asparagus.Sdk.Internal.Network;
-using Asparagus.Sdk.Internal.Runtime;
-using Asparagus.Sdk.Internal.Storage;
-using Asparagus.Sdk.Internal.Time;
-using Asparagus.Sdk.Internal.Tracking;
+using NX10;
+using NX10.Contracts;
+using NX10.Internal.Capture;
+using NX10.Internal.Encoding;
+using NX10.Internal.Network;
+using NX10.Internal.Runtime;
+using NX10.Internal.Storage;
+using NX10.Internal.Time;
+using NX10.Internal.Tracking;
 using NUnit.Framework;
 
-namespace Asparagus.Sdk.Tests
+namespace NX10.Tests
 {
     [TestFixture]
     public sealed class Milestone16EventsAndRule19Tests
@@ -26,15 +26,15 @@ namespace Asparagus.Sdk.Tests
         [SetUp]
         public void SetUp()
         {
-            _tempDir = Path.Combine(Path.GetTempPath(), "asparagus_m16_test_" + Guid.NewGuid().ToString("N"));
+            _tempDir = Path.Combine(Path.GetTempPath(), "nx10_m16_test_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tempDir);
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
         }
 
         [TearDown]
         public void TearDown()
         {
-            AsparagusSDK.Shutdown();
+            NX10SDK.Shutdown();
             try
             {
                 if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))
@@ -368,7 +368,7 @@ namespace Asparagus.Sdk.Tests
             FakeClock clock = new FakeClock();
             MockHttpTransport http = new MockHttpTransport();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http))
+            using (NX10Runtime rt = CreateRuntime(clock, http))
             {
                 http.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-r19-short", "tok-1", clock.WallUtcMs, newSessionAfterS: 300u));
                 rt.StartSession("https://cp.stage", "key");
@@ -417,7 +417,7 @@ namespace Asparagus.Sdk.Tests
             FakeClock clock = new FakeClock();
             MockHttpTransport http = new MockHttpTransport();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http))
+            using (NX10Runtime rt = CreateRuntime(clock, http))
             {
                 http.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-old", "tok-1", clock.WallUtcMs, newSessionAfterS: 300u));
                 rt.StartSession("https://cp.stage", "key");
@@ -466,7 +466,7 @@ namespace Asparagus.Sdk.Tests
             Directory.CreateDirectory(quitDir);
             FakeClock clockA = new FakeClock();
             MockHttpTransport httpA = new MockHttpTransport();
-            AsparagusRuntime rtQuit = CreateRuntime(clockA, httpA, quitDir);
+            NX10Runtime rtQuit = CreateRuntime(clockA, httpA, quitDir);
             try
             {
                 httpA.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-quit", "tok-q", clockA.WallUtcMs, newSessionAfterS: 300u));
@@ -493,7 +493,7 @@ namespace Asparagus.Sdk.Tests
             Directory.CreateDirectory(shutdownDir);
             FakeClock clockB = new FakeClock();
             MockHttpTransport httpB = new MockHttpTransport();
-            using (AsparagusRuntime rtShutdown = CreateRuntime(clockB, httpB, shutdownDir))
+            using (NX10Runtime rtShutdown = CreateRuntime(clockB, httpB, shutdownDir))
             {
                 httpB.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-sd", "tok-s", clockB.WallUtcMs, newSessionAfterS: 300u));
                 rtShutdown.StartSession("https://cp.stage", "key");
@@ -513,7 +513,7 @@ namespace Asparagus.Sdk.Tests
             FakeClock clock = new FakeClock();
             MockHttpTransport http = new MockHttpTransport();
 
-            using (AsparagusRuntime rt = CreateRuntime(clock, http))
+            using (NX10Runtime rt = CreateRuntime(clock, http))
             {
                 http.EnqueueJson(200L, MakeSessionStartSuccessJson("ses-dup", "tok-d", clock.WallUtcMs, newSessionAfterS: 300u));
                 rt.StartSession("https://cp.stage", "key");
@@ -576,7 +576,7 @@ namespace Asparagus.Sdk.Tests
                 return cwdCandidate;
             }
 
-            return Path.Combine(Environment.CurrentDirectory, "Packages", "com.nx10.asparagus", "Runtime", "Contracts", "Data", "core_events.json");
+            return Path.Combine(Environment.CurrentDirectory, "Packages", "com.nx10.unity-sdk", "Runtime", "Contracts", "Data", "core_events.json");
         }
 
         private static Batch ReadSingleQueuedBatch(string storageDir, long nowUtcMs)
@@ -589,9 +589,9 @@ namespace Asparagus.Sdk.Tests
             return decoded;
         }
 
-        private AsparagusRuntime CreateRuntime(FakeClock clock, MockHttpTransport http, string storageDir = null)
+        private NX10Runtime CreateRuntime(FakeClock clock, MockHttpTransport http, string storageDir = null)
         {
-            return new AsparagusRuntime(new AsparagusRuntimeOptions
+            return new NX10Runtime(new NX10RuntimeOptions
             {
                 StorageBaseDirectory = storageDir ?? _tempDir,
                 ClockSource = clock,

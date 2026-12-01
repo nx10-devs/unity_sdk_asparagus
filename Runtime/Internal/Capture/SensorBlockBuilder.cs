@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Asparagus.Sdk.Contracts;
+using NX10.Contracts;
 
-namespace Asparagus.Sdk.Internal.Capture
+namespace NX10.Internal.Capture
 {
     /// <summary>
     /// Zero-GC per-sensor stream encoder that converts raw motion samples into delta-encoded

@@ -1,35 +1,35 @@
 using System;
 
-namespace Asparagus.Sdk
+namespace NX10
 {
     /// <summary>
     /// Pure-C# configuration holding Staging and Production deployment API keys,
     /// per-build-context environment routing, developer logging settings, and default demo flag.
     /// </summary>
-    public sealed class AsparagusConfiguration
+    public sealed class NX10Configuration
     {
-        public const string StagingApiKeyEnvVar = "ASPARAGUS_STAGING_API_KEY";
-        public const string ProductionApiKeyEnvVar = "ASPARAGUS_PRODUCTION_API_KEY";
-        public const string FallbackApiKeyEnvVar = "ASPARAGUS_API_KEY";
+        public const string StagingApiKeyEnvVar = "NX10_STAGING_API_KEY";
+        public const string ProductionApiKeyEnvVar = "NX10_PRODUCTION_API_KEY";
+        public const string FallbackApiKeyEnvVar = "NX10_API_KEY";
         public const string DefaultAssetFolder = "Assets/NX10/Resources";
-        public const string DefaultAssetPath = "Assets/NX10/Resources/AsparagusConfig.asset";
-        public const string LegacyAssetPath = "Assets/Resources/AsparagusConfig.asset";
+        public const string DefaultAssetPath = "Assets/NX10/Resources/NX10Config.asset";
+        public const string LegacyRootAssetPath = "Assets/Resources/NX10Config.asset";
 
-        public AsparagusEnvironmentMode EnvironmentMode = AsparagusEnvironmentMode.Automatic;
-        public AsparagusEnvironment EditorEnvironment = AsparagusEnvironment.Staging;
-        public AsparagusEnvironment DevelopmentBuildEnvironment = AsparagusEnvironment.Staging;
-        public AsparagusEnvironment ReleaseBuildEnvironment = AsparagusEnvironment.Production;
+        public NX10EnvironmentMode EnvironmentMode = NX10EnvironmentMode.Automatic;
+        public NX10Environment EditorEnvironment = NX10Environment.Staging;
+        public NX10Environment DevelopmentBuildEnvironment = NX10Environment.Staging;
+        public NX10Environment ReleaseBuildEnvironment = NX10Environment.Production;
 
         public string StagingApiKey = string.Empty;
         public string ProductionApiKey = string.Empty;
         public bool DemoMode = false;
 
-        public AsparagusLogLevel DeveloperLogLevel = AsparagusLogLevel.Warnings;
+        public NX10LogLevel DeveloperLogLevel = NX10LogLevel.Warnings;
         public bool LogInReleaseBuilds = false;
 
-        public AsparagusConfiguration Clone()
+        public NX10Configuration Clone()
         {
-            return new AsparagusConfiguration
+            return new NX10Configuration
             {
                 EnvironmentMode = EnvironmentMode,
                 EditorEnvironment = EditorEnvironment,
@@ -43,20 +43,20 @@ namespace Asparagus.Sdk
             };
         }
 
-        public AsparagusEnvironment ResolveEnvironment(AsparagusBuildContext buildContext)
+        public NX10Environment ResolveEnvironment(NX10BuildContext buildContext)
         {
             switch (EnvironmentMode)
             {
-                case AsparagusEnvironmentMode.Staging:
-                    return AsparagusEnvironment.Staging;
-                case AsparagusEnvironmentMode.Production:
-                    return AsparagusEnvironment.Production;
+                case NX10EnvironmentMode.Staging:
+                    return NX10Environment.Staging;
+                case NX10EnvironmentMode.Production:
+                    return NX10Environment.Production;
                 default:
                     switch (buildContext)
                     {
-                        case AsparagusBuildContext.UnityEditor:
+                        case NX10BuildContext.UnityEditor:
                             return EditorEnvironment;
-                        case AsparagusBuildContext.DevelopmentBuild:
+                        case NX10BuildContext.DevelopmentBuild:
                             return DevelopmentBuildEnvironment;
                         default:
                             return ReleaseBuildEnvironment;
@@ -64,32 +64,32 @@ namespace Asparagus.Sdk
             }
         }
 
-        public AsparagusEnvironment ResolveEnvironment(bool isEditor, bool isDevelopmentBuild)
+        public NX10Environment ResolveEnvironment(bool isEditor, bool isDevelopmentBuild)
         {
-            AsparagusBuildContext context = isEditor
-                ? AsparagusBuildContext.UnityEditor
-                : (isDevelopmentBuild ? AsparagusBuildContext.DevelopmentBuild : AsparagusBuildContext.ReleaseBuild);
+            NX10BuildContext context = isEditor
+                ? NX10BuildContext.UnityEditor
+                : (isDevelopmentBuild ? NX10BuildContext.DevelopmentBuild : NX10BuildContext.ReleaseBuild);
             return ResolveEnvironment(context);
         }
 
-        public AsparagusEnvironment ResolveEnvironment(bool isEditorOrDevelopmentBuild)
+        public NX10Environment ResolveEnvironment(bool isEditorOrDevelopmentBuild)
         {
             return ResolveEnvironment(
                 isEditor: isEditorOrDevelopmentBuild,
                 isDevelopmentBuild: isEditorOrDevelopmentBuild);
         }
 
-        public string ResolveControlPlaneBaseUrl(AsparagusBuildContext buildContext)
+        public string ResolveControlPlaneBaseUrl(NX10BuildContext buildContext)
         {
-            return AsparagusEndpoints.GetControlPlaneBaseUrl(ResolveEnvironment(buildContext));
+            return NX10Endpoints.GetControlPlaneBaseUrl(ResolveEnvironment(buildContext));
         }
 
         public string ResolveControlPlaneBaseUrl(bool isEditorOrDevelopmentBuild)
         {
-            return AsparagusEndpoints.GetControlPlaneBaseUrl(ResolveEnvironment(isEditorOrDevelopmentBuild));
+            return NX10Endpoints.GetControlPlaneBaseUrl(ResolveEnvironment(isEditorOrDevelopmentBuild));
         }
 
-        public string ResolveApiKey(AsparagusBuildContext buildContext, Func<string, string> envReader = null)
+        public string ResolveApiKey(NX10BuildContext buildContext, Func<string, string> envReader = null)
         {
             return ResolveApiKeyForEnvironment(ResolveEnvironment(buildContext), envReader);
         }
@@ -99,9 +99,9 @@ namespace Asparagus.Sdk
             return ResolveApiKeyForEnvironment(ResolveEnvironment(isEditorOrDevelopmentBuild), envReader);
         }
 
-        public string ResolveApiKeyForEnvironment(AsparagusEnvironment environment, Func<string, string> envReader = null)
+        public string ResolveApiKeyForEnvironment(NX10Environment environment, Func<string, string> envReader = null)
         {
-            string configured = environment == AsparagusEnvironment.Staging
+            string configured = environment == NX10Environment.Staging
                 ? TrimOrEmpty(StagingApiKey)
                 : TrimOrEmpty(ProductionApiKey);
 
@@ -111,7 +111,7 @@ namespace Asparagus.Sdk
             }
 
             string envSpecific = ReadEnvTrimmed(
-                environment == AsparagusEnvironment.Staging ? StagingApiKeyEnvVar : ProductionApiKeyEnvVar,
+                environment == NX10Environment.Staging ? StagingApiKeyEnvVar : ProductionApiKeyEnvVar,
                 envReader);
             if (!string.IsNullOrEmpty(envSpecific))
             {

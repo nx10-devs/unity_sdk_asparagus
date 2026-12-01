@@ -3,17 +3,17 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Asparagus.Sdk.Internal.Storage
+namespace NX10.Internal.Storage
 {
     /// <summary>
     /// URL-keyed atomic disk cache for downloaded <c>.sentis</c> ad propensity models.
-    /// Stores the active model under <c>&lt;baseDirectory&gt;/asparagus_models/&lt;sha256&gt;.sentis</c>
+    /// Stores the active model under <c>&lt;baseDirectory&gt;/nx10_models/&lt;sha256&gt;.sentis</c>
     /// paired with <c>&lt;sha256&gt;.url</c> and prunes superseded model URLs automatically (Principle 5).
-    /// All methods MUST execute strictly off Unity's main thread on <c>AsparagusWorker</c>.
+    /// All methods MUST execute strictly off Unity's main thread on <c>NX10Worker</c>.
     /// </summary>
     public sealed class AdPropensityModelCache
     {
-        public const string SubdirectoryName = "asparagus_models";
+        public const string SubdirectoryName = "nx10_models";
         public const int MaxModelBytes = 67108864; // 64 MiB defensive cap
 
         private static readonly char[] HexChars = "0123456789abcdef".ToCharArray();

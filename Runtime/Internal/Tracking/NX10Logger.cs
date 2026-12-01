@@ -1,22 +1,22 @@
-namespace Asparagus.Sdk.Internal.Tracking
+namespace NX10.Internal.Tracking
 {
     /// <summary>
     /// Fault-contained sink for developer-facing console diagnostics.
     /// Never receives secrets, API keys, or bearer tokens (R40).
     /// </summary>
-    public interface IAsparagusLogger
+    public interface INX10Logger
     {
         void LogWarning(string message);
         void LogInfo(string message);
     }
 
     /// <summary>
-    /// Default developer console logger emitting <c>[Asparagus SDK]</c> prefixed messages
+    /// Default developer console logger emitting <c>[NX10 SDK]</c> prefixed messages
     /// to Unity's Console inside non-throwing <c>try/catch</c> guards.
     /// </summary>
-    public sealed class UnityDeveloperLogger : IAsparagusLogger
+    public sealed class UnityDeveloperLogger : INX10Logger
     {
-        private const string Prefix = "[Asparagus SDK] ";
+        private const string Prefix = "[NX10 SDK] ";
 
         public void LogWarning(string message)
         {
