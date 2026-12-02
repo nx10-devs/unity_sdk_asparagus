@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using System.Threading;
 using NX10.Contracts;
 using NX10.Internal.Encoding;
 using NX10.Internal.Pipeline;
@@ -60,7 +61,7 @@ namespace NX10.Internal.Network
         private long _nextUploadRetrySteadyMs;
 
         private string _lastStatusDetail = string.Empty;
-        private uint _totalUploadedBatches2xx;
+        private long _totalUploadedBatches2xx;
         private long _lastUploadStatusCode;
         private Action<SessionStartResult> _pendingStartCallback;
         private uint _pendingStartCallbackGeneration;
@@ -131,12 +132,47 @@ namespace NX10.Internal.Network
 
         public uint TotalUploadedBatches2xx
         {
-            get { return _totalUploadedBatches2xx; }
+            get
+            {
+                long val = Interlocked.Read(ref _totalUploadedBatches2xx);
+                if (val <= 0L) return 0u;
+                if (val >= uint.MaxValue) return uint.MaxValue;
+                return (uint)val;
+            }
         }
 
         public long LastUploadStatusCode
         {
-            get { return _lastUploadStatusCode; }
+            get { return Interlocked.Read(ref _lastUploadStatusCode); }
+        }
+
+        public void RecordWorkerUploadResult(long statusCode)
+        {
+            Interlocked.Exchange(ref _lastUploadStatusCode, statusCode);
+            if (statusCode >= 200L && statusCode < 300L)
+            {
+                IncrementTotalUploadedBatches2xx();
+            }
+        }
+
+        public bool TryGetActiveFlushTarget(out string batchEndpoint, out string bearerToken)
+        {
+            SessionStartResponse resp = _activeResponse;
+            if (!_isRefusedForAppRun
+                && !_stageTokenRejectedPaused
+                && resp != null
+                && !string.IsNullOrEmpty(resp.BatchEndpoint)
+                && !string.IsNullOrEmpty(resp.Token)
+                && !_sessionClock.IsTokenExpired(resp.TokenExpiresUtcMs))
+            {
+                batchEndpoint = resp.BatchEndpoint;
+                bearerToken = resp.Token;
+                return true;
+            }
+
+            batchEndpoint = string.Empty;
+            bearerToken = string.Empty;
+            return false;
         }
 
         public string BatchEndpoint
@@ -753,17 +789,14 @@ namespace NX10.Internal.Network
         private void HandleUploadResponse(PreparedUpload prepared, HttpResponseResult result)
         {
             _uploadInFlight = false;
-            _lastUploadStatusCode = result.StatusCode;
+            Interlocked.Exchange(ref _lastUploadStatusCode, result.StatusCode);
 
             try
             {
                 // 2xx: intake's queue holds the batch -> delete copy & reset both retry and 401 backoff counters.
                 if (result.StatusCode >= 200L && result.StatusCode < 300L)
                 {
-                    if (_totalUploadedBatches2xx < uint.MaxValue)
-                    {
-                        _totalUploadedBatches2xx++;
-                    }
+                    IncrementTotalUploadedBatches2xx();
 
                     if (result.Body != null && result.BodyLength > 0)
                     {
@@ -857,6 +890,24 @@ namespace NX10.Internal.Network
             if (_diagnostics != null)
             {
                 _diagnostics.RecordWarning(code, detail, _clockSource.UnityTimeUs);
+            }
+        }
+
+        private void IncrementTotalUploadedBatches2xx()
+        {
+            while (true)
+            {
+                long current = Interlocked.Read(ref _totalUploadedBatches2xx);
+                if (current >= uint.MaxValue)
+                {
+                    return;
+                }
+
+                long next = current + 1L;
+                if (Interlocked.CompareExchange(ref _totalUploadedBatches2xx, next, current) == current)
+                {
+                    return;
+                }
             }
         }
 

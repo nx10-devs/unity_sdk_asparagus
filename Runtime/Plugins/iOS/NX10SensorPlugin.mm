@@ -105,6 +105,97 @@ NSOperationQueue* g_motionQueue = nil;
 bool g_initialized = false;
 id g_lockObserver = nil;
 id g_unlockObserver = nil;
+UIBackgroundTaskIdentifier g_pauseFlushTask = UIBackgroundTaskInvalid;
+uint64_t g_pauseFlushGeneration = 0;
+
+void EndPauseFlushBackgroundTaskOnMain() {
+    @try {
+        try {
+            if (g_pauseFlushTask != UIBackgroundTaskInvalid) {
+                UIBackgroundTaskIdentifier taskToEnd = g_pauseFlushTask;
+                g_pauseFlushTask = UIBackgroundTaskInvalid;
+                [[UIApplication sharedApplication] endBackgroundTask:taskToEnd];
+            }
+        } catch (...) {
+            g_errorCount.fetch_add(1);
+        }
+    } @catch (__unused NSException* ex) {
+        g_errorCount.fetch_add(1);
+    }
+}
+
+void EndPauseFlushBackgroundTask() {
+    @try {
+        try {
+            if ([NSThread isMainThread]) {
+                EndPauseFlushBackgroundTaskOnMain();
+            } else {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    EndPauseFlushBackgroundTaskOnMain();
+                });
+            }
+        } catch (...) {
+            g_errorCount.fetch_add(1);
+        }
+    } @catch (__unused NSException* ex) {
+        g_errorCount.fetch_add(1);
+    }
+}
+
+void BeginBoundedPauseFlushBackgroundTask() {
+    @try {
+        try {
+            void (^startOnMain)(void) = ^{
+                @try {
+                    try {
+                        EndPauseFlushBackgroundTaskOnMain();
+                        uint64_t gen = ++g_pauseFlushGeneration;
+                        UIApplication* app = [UIApplication sharedApplication];
+                        if (app == nil) {
+                            return;
+                        }
+
+                        g_pauseFlushTask = [app beginBackgroundTaskWithName:@"com.nx10.sdk.pause_flush"
+                                                          expirationHandler:^{
+                            if ([NSThread isMainThread]) {
+                                EndPauseFlushBackgroundTaskOnMain();
+                            } else {
+                                dispatch_async(dispatch_get_main_queue(), ^{
+                                    EndPauseFlushBackgroundTaskOnMain();
+                                });
+                            }
+                        }];
+
+                        if (g_pauseFlushTask != UIBackgroundTaskInvalid) {
+                            dispatch_after(
+                                dispatch_time(DISPATCH_TIME_NOW, static_cast<int64_t>(8 * NSEC_PER_SEC)),
+                                dispatch_get_main_queue(),
+                                ^{
+                                    if (g_pauseFlushGeneration == gen) {
+                                        EndPauseFlushBackgroundTaskOnMain();
+                                    }
+                                });
+                        }
+                    } catch (...) {
+                        g_errorCount.fetch_add(1);
+                    }
+                } @catch (__unused NSException* ex) {
+                    g_errorCount.fetch_add(1);
+                }
+            };
+
+            if ([NSThread isMainThread]) {
+                startOnMain();
+            } else {
+                dispatch_async(dispatch_get_main_queue(), startOnMain);
+            }
+        } catch (...) {
+            g_errorCount.fetch_add(1);
+        }
+    } @catch (__unused NSException* ex) {
+        g_errorCount.fetch_add(1);
+    }
+}
 
 inline uint32_t FloatToRawBits(float value) {
     uint32_t bits = 0;
@@ -406,6 +497,7 @@ void nx10_sensor_stop_all(void) {
     @try {
         try {
             g_unityPaused.store(false, std::memory_order_relaxed);
+            EndPauseFlushBackgroundTask();
             std::lock_guard<std::mutex> lock(g_mutex);
             for (int32_t id = 1; id <= kSensorCount; id++) {
                 StopSensorLocked(id);
@@ -423,6 +515,11 @@ void nx10_sensor_set_unity_paused(bool paused, int32_t bufferSeconds) {
         try {
             g_pauseBufferSeconds.store(bufferSeconds < 0 ? 0 : bufferSeconds);
             g_unityPaused.store(paused);
+            if (paused) {
+                BeginBoundedPauseFlushBackgroundTask();
+            } else {
+                EndPauseFlushBackgroundTask();
+            }
         } catch (...) {
             g_errorCount.fetch_add(1);
         }

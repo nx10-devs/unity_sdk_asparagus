@@ -14,7 +14,7 @@ namespace NX10
     /// </summary>
     public static class NX10SDK
     {
-        public static readonly SdkVersion SdkVersion = new SdkVersion(2, 1, 1);
+        public static readonly SdkVersion SdkVersion = new SdkVersion(2, 1, 2);
 
         private sealed class StaticEventSink : IEventSink
         {

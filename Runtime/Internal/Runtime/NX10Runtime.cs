@@ -16,10 +16,11 @@ namespace NX10.Internal.Runtime
 {
     public sealed class NX10RuntimeOptions
     {
-        public SdkVersion SdkVersion = new SdkVersion(2, 1, 1);
+        public SdkVersion SdkVersion = new SdkVersion(2, 1, 2);
         public string StorageBaseDirectory;
         public IClockSource ClockSource;
         public IHttpTransport HttpTransport;
+        public IBatchFlushTransport LifecycleFlushTransport;
         public IMotionCaptureSource MotionSource;
         public ITouchCaptureSource TouchSource;
         public IScreenInfoProvider ScreenInfoProvider;
@@ -276,12 +277,17 @@ namespace NX10.Internal.Runtime
                 _motionCoordinator,
                 _diskQueue);
 
+            IBatchFlushTransport flushTransport = opt.LifecycleFlushTransport
+                ?? (opt.HttpTransport == null ? new HttpWebRequestBatchFlushTransport() : null);
+
             _worker = new NX10Worker(
                 _diskQueue,
                 opt.RunWorkerSynchronouslyForTests,
                 _historyStore,
                 _featureStore,
-                _modelCache);
+                _modelCache,
+                flushTransport,
+                OnWorkerUploadCompleted);
             _httpTransport = opt.HttpTransport ?? new UnityWebRequestHttpTransport();
             _transport = new NX10TransportCoordinator(
                 _httpTransport,
@@ -407,6 +413,11 @@ namespace NX10.Internal.Runtime
         public NX10Worker Worker
         {
             get { return _worker; }
+        }
+
+        public DiagnosticRecorder Diagnostics
+        {
+            get { return _diagnostics; }
         }
 
         public void Configure(NX10Configuration config)
@@ -784,11 +795,18 @@ namespace NX10.Internal.Runtime
             {
                 if (_isShutdown) return;
 
+                bool hasStopFlushTarget = _transport.TryGetActiveFlushTarget(out string stopEp, out string stopTok);
+
                 if (_windowCoordinator.IsSessionActive)
                 {
                     long unityUs = _clockSource.UnityTimeUs;
                     bool countInHistory = PrepareWindowBeforeTerminalClose(unityUs, allowPauseBufferedDrain: true);
                     StopCaptureSources();
+
+                    if (hasStopFlushTarget)
+                    {
+                        _worker.NotifyUpcomingLifecycleFlush();
+                    }
 
                     if (_windowCoordinator.CloseCurrentWindow(CloseReason.SessionEnded, out Batch finalBatch))
                     {
@@ -808,6 +826,12 @@ namespace NX10.Internal.Runtime
                 ResetAdPropensitySessionState();
                 FoldCompletedControlPlaneSession(persistToDisk: true);
                 _transport.StopSession();
+
+                if (hasStopFlushTarget)
+                {
+                    _worker.EnqueueLifecycleFlush(stopEp, stopTok, _clockSource.WallUtcMs, perRequestTimeoutMs: 1500, totalBudgetMs: 3000);
+                    _worker.DrainWorkerDiagnostics(_diagnostics, _clockSource.UnityTimeUs);
+                }
             }
             catch
             {
@@ -1303,10 +1327,22 @@ namespace NX10.Internal.Runtime
                             RecordSdkLifecycleEvent(CoreEventNames.AppBackgrounded);
                         }
 
+                        bool hasPauseFlushTarget = _transport.TryGetActiveFlushTarget(out string pauseEp, out string pauseTok);
+                        if (hasPauseFlushTarget)
+                        {
+                            _worker.NotifyUpcomingLifecycleFlush();
+                        }
+
                         _windowCoordinator.RecordLifecycle(new LifecycleRecord(unityUs, LifecycleKind.Paused));
                         if (_windowCoordinator.CloseCurrentWindow(CloseReason.Paused, out Batch pausedBatch))
                         {
                             HandleBatchClosedInternal(pausedBatch, countInHistory);
+                        }
+
+                        if (hasPauseFlushTarget)
+                        {
+                            _worker.EnqueueLifecycleFlush(pauseEp, pauseTok, _clockSource.WallUtcMs, perRequestTimeoutMs: 1500, totalBudgetMs: 3000);
+                            _worker.DrainWorkerDiagnostics(_diagnostics, unityUs);
                         }
 
                         if (_telemetryStoppedByGame)
@@ -1468,6 +1504,10 @@ namespace NX10.Internal.Runtime
                 _isShutdown = true;
                 _pendingForegroundEventForNextSession = false;
 
+                string quitEp = string.Empty;
+                string quitTok = string.Empty;
+                bool shouldFlushOnQuit = emitAppQuitEvent && _transport.TryGetActiveFlushTarget(out quitEp, out quitTok);
+
                 if (_windowCoordinator.IsSessionActive)
                 {
                     long unityUs = _clockSource.UnityTimeUs;
@@ -1478,6 +1518,11 @@ namespace NX10.Internal.Runtime
                     if (emitAppQuitEvent && _transport.IsCollectingEnabled && !_telemetryStoppedByGame)
                     {
                         RecordSdkLifecycleEvent(CoreEventNames.AppQuit);
+                    }
+
+                    if (shouldFlushOnQuit)
+                    {
+                        _worker.NotifyUpcomingLifecycleFlush();
                     }
 
                     _windowCoordinator.RecordLifecycle(new LifecycleRecord(unityUs, LifecycleKind.Quitting));
@@ -1497,13 +1542,36 @@ namespace NX10.Internal.Runtime
                 ResetAdPropensitySessionState();
                 FoldCompletedControlPlaneSession(persistToDisk: true);
                 _transport.StopSession();
-                _worker.Shutdown(250);
-                _worker.DrainRecycledBatches(_recycleBatchAction);
-                try { _modelRunner.Dispose(); } catch { }
+
+                // Abort any stalled main-thread UnityWebRequest before flushing remaining .abq batches on worker.
                 _httpTransport.Dispose();
+                _worker.ReleaseAbortedInFlightUploadForShutdown();
+
+                if (shouldFlushOnQuit)
+                {
+                    _worker.EnqueueLifecycleFlush(quitEp, quitTok, _clockSource.WallUtcMs, perRequestTimeoutMs: 900, totalBudgetMs: 1000);
+                    _worker.Shutdown(1200);
+                }
+                else
+                {
+                    _worker.Shutdown(250);
+                }
+
+                _worker.DrainRecycledBatches(_recycleBatchAction);
+                _worker.DrainWorkerDiagnostics(_diagnostics, _clockSource.UnityTimeUs);
+                try { _modelRunner.Dispose(); } catch { }
             }
             catch
             {
+            }
+        }
+
+        private void OnWorkerUploadCompleted(long statusCode)
+        {
+            NX10TransportCoordinator transport = _transport;
+            if (transport != null)
+            {
+                transport.RecordWorkerUploadResult(statusCode);
             }
         }
 
@@ -1733,11 +1801,6 @@ namespace NX10.Internal.Runtime
 
         public NX10SensorSnapshot GetSensorSnapshot()
         {
-            if (_isShutdown)
-            {
-                return default;
-            }
-
             try
             {
                 return new NX10SensorSnapshot(

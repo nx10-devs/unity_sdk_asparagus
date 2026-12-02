@@ -422,6 +422,17 @@ namespace NX10.Samples
                 "Evaluate Ad Propensity", OnClickEvaluateAdPropensity, true,
                 "Shutdown SDK", () => { NX10SDK.Shutdown(); AppendLog("Shutdown() called."); }, false);
 
+            GUILayout.Space(4f);
+            if (GUILayout.Button("Quit App (Triggers OnApplicationQuit -> app_quit)", _activeTabButtonStyle, GUILayout.MinHeight(40f)))
+            {
+                AppendLog("Requesting application quit (OnApplicationQuit -> app_quit)...");
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
+            }
+
             GUILayout.EndVertical();
         }
 

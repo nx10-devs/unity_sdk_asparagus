@@ -2,6 +2,16 @@
 
 All notable changes to the NX10 Unity SDK (`com.nx10.unity-sdk`) are documented in this file.
 
+## [2.1.2] - 2026-12-02
+
+### Added
+- **Immediate Off-Main-Thread Lifecycle Batch Flush (`OnApplicationQuit`, `OnApplicationPause(true)`, `StopSession`):**
+  - Added zero-dependency BCL `IBatchFlushTransport` and `HttpWebRequestBatchFlushTransport` (`Runtime/Internal/Network/HttpWebRequestBatchFlushTransport.cs`) with bounded timeouts, disabled HTTP keep-alive for clean socket teardown, accurate `WebException` HTTP status classification, and strict `Content-Encoding: gzip` contract compliance.
+  - Extended `NX10Worker` with thread-safe FIFO `.abq` lifecycle batch flushing (`EnqueueLifecycleFlush` and `ReleaseAbortedInFlightUploadForShutdown`), preserving write-before-upload disk persistence, single-flight `_uploadInFlight` mutual exclusion with main-thread `UnityWebRequestHttpTransport`, and retryable vs permanent-refusal drop rollback semantics.
+  - Wired non-blocking off-main-thread flushes in `NX10Runtime` on `OnApplicationPause(true)` (`app_backgrounded` / `CLOSE_REASON_PAUSED`) and `StopSession()` (`CLOSE_REASON_SESSION_ENDED`), plus a bounded `1200ms` shutdown flush on `OnApplicationQuit()` (`app_quit` / `CLOSE_REASON_QUIT`), with atomic `Interlocked` upload counters in `NX10TransportCoordinator`.
+  - Added a bounded 8-second `UIApplication` background-task guard (`com.nx10.sdk.pause_flush`) in `Runtime/Plugins/iOS/NX10SensorPlugin.mm` on iOS pause (ended immediately on resume, stop, expiration, or timeout).
+  - Added a `"Quit App (Triggers OnApplicationQuit -> app_quit)"` button in `Samples~/StageTestHarness/NX10StageTestPanel.cs` and added `Milestone30LifecycleFlushTests` (including real loopback TCP `HttpListener` verification).
+
 ## [2.1.1] - 2026-12-01
 
 ### Added

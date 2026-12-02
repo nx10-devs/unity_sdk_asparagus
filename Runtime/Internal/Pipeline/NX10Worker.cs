@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Threading;
 using NX10.Contracts;
 using NX10.Internal.Encoding;
+using NX10.Internal.Network;
 using NX10.Internal.Storage;
 using NX10.Internal.Tracking;
 
@@ -93,10 +95,21 @@ namespace NX10.Internal.Pipeline
             public byte[] Bytes;
         }
 
+        private struct FlushUploadsJob
+        {
+            public string BatchEndpoint;
+            public string BearerToken;
+            public int PerRequestTimeoutMs;
+            public int TotalBudgetMs;
+            public long NowUtcMs;
+        }
+
         private readonly DiskBatchQueue _diskQueue;
         private readonly CollectionHistoryStore _historyStore;
         private readonly AdPropensityFeatureStore _featureStore;
         private readonly AdPropensityModelCache _modelCache;
+        private readonly IBatchFlushTransport _flushTransport;
+        private readonly Action<long> _onWorkerUploadCompleted;
         private readonly bool _runSynchronouslyForTests;
         private readonly object _sync = new object();
 
@@ -109,6 +122,8 @@ namespace NX10.Internal.Pipeline
         private readonly Queue<ModelCacheLoadJob> _modelCacheLoadQueue = new Queue<ModelCacheLoadJob>(2);
         private readonly Queue<ModelCacheSaveJob> _modelCacheSaveQueue = new Queue<ModelCacheSaveJob>(2);
         private readonly Queue<LoadedCachedModelResult> _loadedCachedModels = new Queue<LoadedCachedModelResult>(2);
+        private readonly Queue<FlushUploadsJob> _flushQueue = new Queue<FlushUploadsJob>(4);
+        private readonly Queue<PreparedUpload> _ephemeralFlushQueue = new Queue<PreparedUpload>(4);
 
         // Worker-owned reusable encode buffers (never accessed from main thread)
         private readonly ProtobufWireWriter _wireWriter = new ProtobufWireWriter(16384);
@@ -120,6 +135,7 @@ namespace NX10.Internal.Pipeline
         private PreparedUpload _preparedUpload;
         private bool _uploadInFlight;
         private bool _canAcceptImmediateUpload;
+        private bool _lifecycleFlushPending;
 
         // Off-main-thread startup load & coalesced environment-scoped CollectionHistory + ModelFeature persistence
         private bool _isStartupLoadComplete = true;
@@ -146,12 +162,16 @@ namespace NX10.Internal.Pipeline
             bool runSynchronouslyForTests = false,
             CollectionHistoryStore historyStore = null,
             AdPropensityFeatureStore featureStore = null,
-            AdPropensityModelCache modelCache = null)
+            AdPropensityModelCache modelCache = null,
+            IBatchFlushTransport flushTransport = null,
+            Action<long> onWorkerUploadCompleted = null)
         {
             _diskQueue = diskQueue ?? throw new ArgumentNullException(nameof(diskQueue));
             _historyStore = historyStore;
             _featureStore = featureStore;
             _modelCache = modelCache;
+            _flushTransport = flushTransport;
+            _onWorkerUploadCompleted = onWorkerUploadCompleted;
             _runSynchronouslyForTests = runSynchronouslyForTests;
 
             if (!_runSynchronouslyForTests)
@@ -474,6 +494,81 @@ namespace NX10.Internal.Pipeline
             EnqueueAck(AckKind.RetryableFailure, in upload);
         }
 
+        public void NotifyUpcomingLifecycleFlush()
+        {
+            if (_shutdownRequested || _flushTransport == null)
+            {
+                return;
+            }
+
+            lock (_sync)
+            {
+                _lifecycleFlushPending = true;
+            }
+        }
+
+        public void EnqueueLifecycleFlush(
+            string batchEndpoint,
+            string bearerToken,
+            long nowUtcMs,
+            int perRequestTimeoutMs = 900,
+            int totalBudgetMs = 1500)
+        {
+            if (_shutdownRequested
+                || _flushTransport == null
+                || string.IsNullOrEmpty(batchEndpoint)
+                || string.IsNullOrEmpty(bearerToken))
+            {
+                lock (_sync)
+                {
+                    _lifecycleFlushPending = false;
+                }
+                return;
+            }
+
+            int safePerReq = perRequestTimeoutMs > 0 ? perRequestTimeoutMs : 900;
+            int safeBudget = totalBudgetMs > 0 ? totalBudgetMs : 1500;
+
+            lock (_sync)
+            {
+                _lifecycleFlushPending = false;
+                _flushQueue.Enqueue(new FlushUploadsJob
+                {
+                    BatchEndpoint = batchEndpoint,
+                    BearerToken = bearerToken,
+                    PerRequestTimeoutMs = safePerReq,
+                    TotalBudgetMs = safeBudget,
+                    NowUtcMs = nowUtcMs
+                });
+            }
+
+            SignalOrRun();
+        }
+
+        /// <summary>
+        /// Releases any stalled main-thread upload claim after <c>_httpTransport.Dispose()</c> aborts
+        /// in-flight <c>UnityWebRequest</c>s during application quit so <see cref="ProcessLifecycleFlush"/>
+        /// can flush all remaining <c>.abq</c> batches cleanly in FIFO order.
+        /// </summary>
+        public void ReleaseAbortedInFlightUploadForShutdown()
+        {
+            lock (_sync)
+            {
+                _uploadInFlight = false;
+                if (_hasPreparedUpload && !_preparedUpload.IsEphemeral)
+                {
+                    _preparedUpload = default;
+                    _hasPreparedUpload = false;
+                }
+                else if (_hasPreparedUpload && _preparedUpload.IsEphemeral && _flushTransport != null && _ephemeralFlushQueue.Count < 8)
+                {
+                    _ephemeralFlushQueue.Enqueue(_preparedUpload);
+                    _preparedUpload = default;
+                    _hasPreparedUpload = false;
+                }
+            }
+        }
+
         public void DrainRecycledBatches(Action<Batch> recycleAction)
         {
             if (recycleAction == null)
@@ -617,6 +712,35 @@ namespace NX10.Internal.Pipeline
                     droppedMeta.CarriedFirstDroppedSequence,
                     droppedMeta.CarriedDropStartUs,
                     droppedMeta.CarriedDropEndUs);
+            }
+
+            DrainRemainingEphemeralFlushQueueAsDropped();
+        }
+
+        private void DrainRemainingEphemeralFlushQueueAsDropped()
+        {
+            while (true)
+            {
+                PreparedUpload item;
+                lock (_sync)
+                {
+                    if (_ephemeralFlushQueue.Count == 0)
+                    {
+                        return;
+                    }
+
+                    item = _ephemeralFlushQueue.Dequeue();
+                }
+
+                QueuedBatchMetadata m = item.Metadata;
+                _diskQueue.RecordDroppedBatch(
+                    m.Sequence,
+                    m.WindowStartUs,
+                    m.ClosedUs,
+                    m.CarriedDroppedCount,
+                    m.CarriedFirstDroppedSequence,
+                    m.CarriedDropStartUs,
+                    m.CarriedDropEndUs);
             }
         }
 
@@ -809,7 +933,13 @@ namespace NX10.Internal.Pipeline
                 }
             }
 
-            // 6. Prepare next upload payload off disk if requested
+            // 6. Immediate off-main-thread lifecycle batch flushes (after Step 4 encode & Step 5 history/feature saves)
+            while (TryDequeueFlushJob(out FlushUploadsJob flushJob))
+            {
+                ProcessLifecycleFlush(in flushJob);
+            }
+
+            // 7. Prepare next upload payload off disk if requested
             if (TryClaimPrepareRequest(out long nowUtcMs))
             {
                 ProcessPrepareUpload(nowUtcMs);
@@ -1065,12 +1195,40 @@ namespace NX10.Internal.Pipeline
                 if (_diskQueue.IsDiskQueueDisabled)
                 {
                     // Zero queue limit (session.proto line 208): only hand off if transport can send immediately
-                    // right now (no backoff, no re-auth pause, active endpoint, no in-flight upload).
-                    // Otherwise drop immediately without allocating or holding closed batch bytes in RAM.
+                    // right now (or via an active/pending lifecycle flush). Otherwise drop immediately without
+                    // allocating or holding closed batch bytes in RAM.
                     bool handedOff = false;
                     lock (_sync)
                     {
-                        if (_canAcceptImmediateUpload && !_uploadInFlight && !_hasPreparedUpload)
+                        if (_flushTransport != null
+                            && (_flushQueue.Count > 0 || _lifecycleFlushPending)
+                            && !_uploadInFlight
+                            && !_hasPreparedUpload
+                            && _ephemeralFlushQueue.Count < 8)
+                        {
+                            byte[] copy = new byte[payloadLen];
+                            Buffer.BlockCopy(payloadBuf, 0, copy, 0, payloadLen);
+                            QueuedBatchMetadata ephemeralMeta = new QueuedBatchMetadata(
+                                null,
+                                seq,
+                                idOrg,
+                                idDep,
+                                idSrc,
+                                idSes,
+                                windowStartUs,
+                                closedUs,
+                                job.EnqueuedUtcMs,
+                                payloadLen,
+                                payloadLen,
+                                job.Compress,
+                                carriedDropCount,
+                                carriedFirstSeq,
+                                carriedDropStartUs,
+                                carriedDropEndUs);
+                            _ephemeralFlushQueue.Enqueue(new PreparedUpload(ephemeralMeta, copy, true));
+                            handedOff = true;
+                        }
+                        else if (_canAcceptImmediateUpload && !_uploadInFlight && !_hasPreparedUpload)
                         {
                             byte[] copy = new byte[payloadLen];
                             Buffer.BlockCopy(payloadBuf, 0, copy, 0, payloadLen);
@@ -1168,6 +1326,226 @@ namespace NX10.Internal.Pipeline
                 }
                 lastFailedPath = meta.FilePath;
             }
+        }
+
+        private void ProcessLifecycleFlush(in FlushUploadsJob job)
+        {
+            if (_flushTransport == null
+                || string.IsNullOrEmpty(job.BatchEndpoint)
+                || string.IsNullOrEmpty(job.BearerToken))
+            {
+                DrainRemainingEphemeralFlushQueueAsDropped();
+                return;
+            }
+
+            long startTicks = Stopwatch.GetTimestamp();
+
+            while (true)
+            {
+                int elapsedMs = ComputeElapsedMsInt(startTicks);
+                if (elapsedMs >= job.TotalBudgetMs)
+                {
+                    DrainRemainingEphemeralFlushQueueAsDropped();
+                    break;
+                }
+
+                PreparedUpload ephemeralItem = default;
+                bool hasEphemeral = false;
+
+                lock (_sync)
+                {
+                    if (_uploadInFlight || _hasPreparedUpload)
+                    {
+                        // Main-thread UnityWebRequest owns an active or prepared upload; never double-send.
+                        break;
+                    }
+
+                    if (_ephemeralFlushQueue.Count > 0)
+                    {
+                        ephemeralItem = _ephemeralFlushQueue.Dequeue();
+                        hasEphemeral = true;
+                    }
+
+                    _uploadInFlight = true;
+                }
+
+                try
+                {
+                    QueuedBatchMetadata meta = default;
+                    byte[] payload = null;
+                    bool isEphemeral = false;
+
+                    if (hasEphemeral)
+                    {
+                        meta = ephemeralItem.Metadata;
+                        payload = ephemeralItem.Payload;
+                        isEphemeral = true;
+                    }
+                    else
+                    {
+                        bool foundDiskBatch = false;
+                        string lastFailedPath = null;
+                        while (_diskQueue.TryPeekOldest(job.NowUtcMs, out QueuedBatchMetadata candidateMeta))
+                        {
+                            if (_diskQueue.TryReadPayload(in candidateMeta, out byte[] candidatePayload))
+                            {
+                                meta = candidateMeta;
+                                payload = candidatePayload;
+                                isEphemeral = false;
+                                foundDiskBatch = true;
+                                break;
+                            }
+
+                            if (string.Equals(candidateMeta.FilePath, lastFailedPath, StringComparison.Ordinal))
+                            {
+                                break;
+                            }
+                            lastFailedPath = candidateMeta.FilePath;
+                        }
+
+                        if (!foundDiskBatch)
+                        {
+                            break;
+                        }
+                    }
+
+                    int nowElapsedMs = ComputeElapsedMsInt(startTicks);
+                    int remMs = Math.Max(150, Math.Min(job.PerRequestTimeoutMs, job.TotalBudgetMs - nowElapsedMs));
+                    int payloadLen = payload != null ? payload.Length : 0;
+                    int timeoutSec = Math.Max(1, (remMs + 999) / 1000);
+
+                    HttpRequestSpec spec = new HttpRequestSpec(
+                        job.BatchEndpoint,
+                        job.BearerToken,
+                        "application/x-protobuf",
+                        meta.IsCompressed ? "gzip" : null,
+                        payload,
+                        payloadLen,
+                        timeoutSec,
+                        "POST");
+
+                    HttpResponseResult result;
+                    try
+                    {
+                        result = _flushTransport.SendPostBlocking(in spec, remMs);
+                    }
+                    catch (Exception ex)
+                    {
+                        result = new HttpResponseResult(0L, null, 0, 0u, ex.Message);
+                    }
+
+                    if (_onWorkerUploadCompleted != null)
+                    {
+                        try
+                        {
+                            _onWorkerUploadCompleted(result.StatusCode);
+                        }
+                        catch
+                        {
+                        }
+                    }
+
+                    // 2xx: intake holds the batch -> delete local .abq copy and continue flushing next batch.
+                    if (result.StatusCode >= 200L && result.StatusCode < 300L)
+                    {
+                        if (result.Body != null && result.BodyLength > 0)
+                        {
+                            BatchProtobufCodec.TryDecodeUploadResponse(result.Body, 0, result.BodyLength, out _);
+                        }
+
+                        if (!isEphemeral)
+                        {
+                            _diskQueue.Delete(in meta);
+                        }
+                        _diskQueue.NotifyUploadSucceeded();
+                        continue;
+                    }
+
+                    // 401, 408, 429, 5xx, or <= 0 (offline/timeout): keep disk batch untouched and stop flush loop.
+                    if (result.StatusCode == 401L
+                        || result.StatusCode == 408L
+                        || result.StatusCode == 429L
+                        || result.StatusCode >= 500L
+                        || result.StatusCode <= 0L)
+                    {
+                        if (isEphemeral)
+                        {
+                            _diskQueue.RecordDroppedBatch(
+                                meta.Sequence,
+                                meta.WindowStartUs,
+                                meta.ClosedUs,
+                                meta.CarriedDroppedCount,
+                                meta.CarriedFirstDroppedSequence,
+                                meta.CarriedDropStartUs,
+                                meta.CarriedDropEndUs);
+                            DrainRemainingEphemeralFlushQueueAsDropped();
+                        }
+                        break;
+                    }
+
+                    // Any other status (400, 403, 413, etc.): permanent refusal -> delete & roll back carried drop report.
+                    if (!isEphemeral)
+                    {
+                        _diskQueue.Delete(in meta);
+                    }
+
+                    if (meta.CarriedDroppedCount > 0u)
+                    {
+                        _diskQueue.RestoreCarriedDropReport(
+                            meta.CarriedDroppedCount,
+                            meta.CarriedFirstDroppedSequence,
+                            meta.CarriedDropStartUs,
+                            meta.CarriedDropEndUs);
+                    }
+
+                    RecordWorkerDiagnostic(
+                        "upload_refused_" + result.StatusCode,
+                        "Batch permanently refused with HTTP " + result.StatusCode);
+                }
+                catch (Exception ex)
+                {
+                    RecordWorkerDiagnostic("worker_flush_exception", ex.Message);
+                    break;
+                }
+                finally
+                {
+                    lock (_sync)
+                    {
+                        _uploadInFlight = false;
+                    }
+                }
+            }
+
+            DrainRemainingEphemeralFlushQueueAsDropped();
+        }
+
+        private bool TryDequeueFlushJob(out FlushUploadsJob job)
+        {
+            lock (_sync)
+            {
+                if (_flushQueue.Count == 0)
+                {
+                    job = default;
+                    return false;
+                }
+
+                job = _flushQueue.Dequeue();
+                return true;
+            }
+        }
+
+        private static int ComputeElapsedMsInt(long startTicks)
+        {
+            long delta = Stopwatch.GetTimestamp() - startTicks;
+            if (delta <= 0L || Stopwatch.Frequency <= 0L)
+            {
+                return 0;
+            }
+
+            long ms = (delta * 1000L) / Stopwatch.Frequency;
+            if (ms <= 0L) return 0;
+            if (ms >= int.MaxValue) return int.MaxValue;
+            return (int)ms;
         }
 
         private bool TryDequeueStartupLoad(out StartupLoadJob job)
